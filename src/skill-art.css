@@ -1,0 +1,14 @@
+.skill-art {
+  display: inline-block;
+  flex: none;
+  width: clamp(32px, 6vw, 48px);
+  aspect-ratio: 1;
+  border: 1px solid #dfd1b56b;
+  border-radius: 3px;
+  background: #141625 center / cover no-repeat;
+}
+.skill-art[data-skill='sonic_blade'] { background-image: url('./assets/skills/sonic_blade.webp'); }
+.skill-art[data-skill='rising_phoenix'] { background-image: url('./assets/skills/rising_phoenix.webp'); }
+.skill-art[data-skill='indignation'] { background-image: url('./assets/skills/indignation.webp'); }
+.skill-art[data-skill='meteor_swarm'] { background-image: url('./assets/skills/meteor_swarm.webp'); }
+.skill-art[data-skill='heal'] { background-image: url('./assets/skills/heal.webp'); }

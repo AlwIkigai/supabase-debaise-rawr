@@ -1,0 +1,23 @@
+.field-fallback-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.field-fallback-cue { --fx-ink: #8deaff; position: absolute; inset: 0; color: var(--fx-ink); }
+.field-fallback-cue[data-skill='rising_phoenix'], .field-fallback-cue[data-skill='meteor_swarm'] { --fx-ink: #ffc060; }
+.field-fallback-cue[data-skill='indignation'] { --fx-ink: #e3c5ff; }
+.field-fallback-cue[data-skill='heal'] { --fx-ink: #8affe0; }
+.field-fallback-cue i { position: absolute; left: var(--fx-to); top: 38%; transform: translate(-50%, -50%); font: 700 clamp(32px, 8vw, 70px)/1 Georgia,serif; text-shadow: 0 0 4px white, 0 0 13px currentColor, 0 0 24px currentColor; }
+.field-fallback-cue b { position: absolute; left: 50%; top: .5rem; transform: translateX(-50%); width: max-content; max-width: 96%; padding: .22rem .5rem; border: 1px solid currentColor; background: #11152be8; border-radius: 2px; font: 700 .77rem/1.2 system-ui,sans-serif; }
+.field-fallback-cue:not(:last-child) b { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .field-fallback-cue i { animation: field-arcane-flight .85s ease-out both; }
+  @keyframes field-arcane-flight {
+    0% { left: var(--fx-from); top: var(--fx-origin-top); opacity: .45; }
+    57% { left: var(--fx-to); top: 35%; opacity: 1; }
+    100% { left: var(--fx-to); top: 38%; opacity: .65; }
+  }
+}
+
+.field-fallback-charge { position: absolute; margin-bottom: clamp(55px, 10vw, 82px); transform: translateX(-50%); padding: .18rem .3rem; border: 1px solid #dbbbff; border-radius: 3px; background: #26183fe8; color: #ead4ff; font: 700 .7rem/1.1 system-ui,sans-serif; white-space: nowrap; }
+
+.field-illustrated-units .field-unit { position: absolute; width: clamp(58px, 23%, 104px); transform: translateX(-50%); }
+@media (prefers-reduced-motion: no-preference) {
+  .field-illustrated-units .field-unit { transition: left .62s ease-in-out, bottom .62s ease-in-out; }
+}

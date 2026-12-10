@@ -1,8 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { actNames, type GameState } from './game-view'
 import type { BattlefieldState, Landmark, mountBattlefield } from './battlefield-canvas'
-import { makeFormations, unitAppearance } from './battlefield-units'
+import { illustratedUnitPosition, makeFormations, unitAppearance } from './battlefield-units'
+import { CombatDeck, FieldHealth, type UseTechnique } from './combat-hud'
+import { IllustratedCombatFx } from './battlefield-fallback-fx'
 import './battlefield.css'
 
 type Engine = ReturnType<typeof mountBattlefield>
@@ -24,16 +26,16 @@ function useWideMap() {
 
 interface BattlefieldMapProps {
   game: GameState
-  strike: number
-  onAttack?: () => void
+  onTechnique?: UseTechnique
   pending?: boolean
   reward?: string
   actionError?: string
   onBattleCommands?: () => void
 }
 
-export function BattlefieldMap({ game, strike, onAttack, pending, reward, actionError, onBattleCommands }: BattlefieldMapProps) {
+export function BattlefieldMap({ game, onTechnique, pending = false, reward, actionError, onBattleCommands }: BattlefieldMapProps) {
   const wide = useWideMap()
+  const strike = game.player?.combat.sequence ?? 0
   const formations = useMemo(() => makeFormations(game.players, game.player, wide ? 3 : 2), [game.players, game.player, wide])
   const [selection, setSelection] = useState<{ page: number; strike: number } | null>(null)
   const ownPage = Math.max(0, formations.findIndex(group => group.some(player => player.id === game.player?.id)))
@@ -116,7 +118,16 @@ export function BattlefieldMap({ game, strike, onAttack, pending, reward, action
   }, [])
 
   const names = snapshot.players.map(p => p.name).join(', ')
-  return <div className="battle-map" data-renderer={status} aria-label="Battlefield">
+  function handleShortcut(event: KeyboardEvent<HTMLDivElement>) {
+    if (!onTechnique || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing) return
+    if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) return
+    if (!['1', '2', '3', '4', '5', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
+    const command = event.currentTarget.querySelector<HTMLButtonElement>(`button[data-key="${event.key}"]`)
+    if (!command) return
+    event.preventDefault()
+    if (!command.disabled) command.click()
+  }
+  return <div className="battle-map" data-renderer={status} aria-label="Battlefield" onKeyDown={handleShortcut}>
     <div ref={inline} />
     <dialog ref={dialog} id={dialogId} className="field-dialog" aria-label="Battlefield map" onClose={restoreMap}>
       <header className="field-dialog-heading">
@@ -130,29 +141,28 @@ export function BattlefieldMap({ game, strike, onAttack, pending, reward, action
         </button>)}
       </div>}
       <div className="field-dialog-content" ref={expanded} />
-      {(onAttack || onBattleCommands || reward) && <div className="field-map-commands">
-        {onAttack && <button className="primary field-attack" type="button" aria-label={pending ? 'Attacking…' : 'Attack'}
-          disabled={pending} onClick={onAttack}>{pending ? 'Attacking…' : game.player?.faction === 'moon' ? 'Attack · Crescent slash' : 'Attack · Solar cleave'}</button>}
-        {onAttack && actionError && <span role="alert">{actionError}</span>}
-        {(onAttack || reward) && <span role="status" aria-atomic="true">{reward}</span>}
-        {onBattleCommands && <button className="field-command-return" type="button" onClick={() => {
+      {onBattleCommands && <div className="field-map-commands">
+        <button className="field-command-return" type="button" onClick={() => {
           returnToCommands.current = true
           dialog.current?.close()
-        }}>Battle commands</button>}
+        }}>Battle commands</button>
       </div>}
     </dialog>
     {createPortal(<>
       <div className="field-stage">
         <canvas ref={canvas} role="img" aria-label={names ? 'Battlefield units: ' + names : 'Isometric battlefield with Sun and Moon keeps'} />
+        <FieldHealth game={game} />
         {status !== 'ready' && <div className="field-illustrated-units" aria-label="Battlefield units">
-          {snapshot.players.map(player => {
+          {snapshot.players.map((player, index) => {
             const { tile, hue, side } = unitAppearance(player)
             const own = player.id === game.player?.id
-            return <span className="field-unit" data-side={side} data-own={own || undefined} key={player.id}>
-              <b>{player.name}</b><i aria-hidden="true" className={own && strike ? 'field-striking' : ''} key={own ? strike : player.id}
+            return <span className="field-unit" data-side={side} data-own={own || undefined} key={player.id}
+              style={illustratedUnitPosition(snapshot.players, index)}>
+            <b>{player.name}</b><i aria-hidden="true"
                 style={{ backgroundPositionX: String(tile * 100 / 3) + '%', filter: 'hue-rotate(' + hue + 'deg)' }} />
             </span>
           })}
+          <IllustratedCombatFx players={snapshot.players} act={game.act} />
         </div>}
       </div>
       <div className="field-toolbar">
@@ -164,6 +174,8 @@ export function BattlefieldMap({ game, strike, onAttack, pending, reward, action
         </div>}
         <button ref={opener} className="field-open" type="button" aria-haspopup="dialog" aria-controls={dialogId} onClick={openMap}><span aria-hidden="true">⛶</span> Open map</button>
       </div>
+      {game.player?.status === 'active' && !game.finished && <CombatDeck key={game.player.id} game={game} player={game.player}
+        pending={pending} onTechnique={onTechnique} reward={reward} actionError={actionError} />}
     </>, content)}
   </div>
 }

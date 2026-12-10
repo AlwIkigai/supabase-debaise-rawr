@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { eventError, getParticipantClient, joinCodePattern, joinEvent, lobbyPath, normalizeCode, type EventRow, type EventStatus } from './event-api'
+import { techniqueError } from './combat'
 import { playGame, registerPlayer, toGameView } from './game-api'
 import { detectDeviceOS, DeviceConsent, GameView, type DeviceOS, type GameAction } from './game-view'
 import { IntroScroll, isNightly, RoundClock, RoundTime } from './daily-round'
@@ -158,7 +159,7 @@ export function Lobby({ code }: { code: string }) {
     try {
       await playGame(eventId, game.snapshot.me, action)
     } catch (failure) {
-      setJoinError(eventError(failure, 'Could not send that action. Try again.'))
+      setJoinError((action.type === 'technique' && techniqueError(failure)) || eventError(failure, 'Could not send that action. Try again.'))
     } finally {
       await game.refresh()
       setActing(false)

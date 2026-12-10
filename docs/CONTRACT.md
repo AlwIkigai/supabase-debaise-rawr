@@ -87,6 +87,7 @@ Functions live in `public`. A mutation returning `SETOF` returns exactly one row
 | `game_my_vote(p_event_id uuid)` | `boolean` (nullable) | Anonymous Auth. Own vote, or null before voting. |
 | `game_advance(p_event_id uuid, p_expected_phase text, p_next_phase text)` | `SETOF game_state` | Admin. Accepts `lobby → rivalry`, `rivalry → cooperation`, or `cooperation → sacrifice`. Both factions must have an active player to start. Cooperation must pass before Act III. |
 | `game_attack(p_event_id uuid, p_attack_number integer)` | `SETOF game_players` | Active player in Rivalry. Send `attack_count + 1` and retry with the same number. One in-flight tap per client avoids out-of-order requests. |
+| `game_technique(p_event_id uuid, p_attack_number integer, p_technique text, p_chant text default null)` | `SETOF game_players` | Active faction player. Use the next command number for an instant technique or to start a spell. Release that spell with the same number and its chant. A resolved command consumes its number exactly once. |
 | `game_vote(p_event_id uuid, p_accept boolean)` | `SETOF game_state` | Active player in Cooperation. One current vote per player, editable until the vote passes. |
 | `game_sacrifice(p_event_id uuid, p_recipient_player_id uuid, p_confirmed boolean)` | `SETOF game_players` | Active player in Sacrifice. Show a confirmation before sending `true`. The returned row is the donor, now a ghost. Retry against the same recipient safely. |
 | `game_cast_finale(p_event_id uuid)` | `SETOF game_state` | One of the two champions in Eclipse. Each champion contributes once. Calls may be retried. |
@@ -109,6 +110,24 @@ Supabase Cron opens **Daily Debaise Rawr** at 20:00 Asia/Singapore. **Global Deb
 The database uses the scheduled start to advance Rivalry at kickoff, Cooperation at +3 minutes, Sacrifice at +5, Eclipse at +7 and completion at +8. The worker catches up after delays. Action RPCs also check the deadline. Clients display the deadline and follow the authoritative phase from Realtime.
 
 A consenting phone can take a free faction seat before kickoff or during any active act, including a solo round. The cooperation vote needs acceptance from every faction present and at least 80% of active players. At the finale the most powerful active player in each faction becomes champion, with XP and join order breaking ties. A lone champion can cast the finishing blow. The round ends on time even when the boss survives. The host can monitor scheduled events.
+
+### Battlefield techniques
+
+In Rivalry, damaging techniques hit the enemy keep. In Cooperation they hit the boss until it reaches 1 HP or the alliance vote passes. The final point belongs to the alliance vote. Sacrifice and Eclipse retain their own commands. HP on the map represents the two keeps or the shared boss.
+
+| Command | Base power | Cost | Cast | Recovery |
+| --- | ---: | --- | --- | --- |
+| Sonic Blade | 19 damage | Builds 1 Valor, up to 3 | Instant, any lane | 2 s |
+| Rising Phoenix | 65 damage | 2 Valor | Instant, bridge or far bank | 4 s |
+| Indignation | 85 damage | 26 MP | 2.5 s, then `sky awaken` | 4 s |
+| Meteor Swarm | 141 damage | 52 MP | 5 s, then `stars descend` | 7 s |
+| Heal | 55 healing | 24 MP | Instant, damaged friendly keep in Rivalry | 5 s |
+
+The server adds the player's level minus one to base power, divides by the number of active allies, and rounds up. Each damaging hit awards 10 XP. MP starts at 40 and regenerates by 1 every half second up to 60. A spell spends MP on release. Its chant is case-insensitive, and remains available for 20 seconds after charging. Closing an objective or changing phases interrupts its cast.
+
+Lane 0 is the home bank, lane 1 the bridge, and lane 2 the far bank. Advancing to the bridge requires 1 Valor. Crossing to the far bank requires 2 Valor and a target at or below 70% HP. Advancing keeps the player's Valor. Each advance or retreat moves one lane and has a one-second recovery.
+
+The player row carries MP and its timestamp, Valor, lane, recovery deadline, pending cast and its deadline. `attack_count` counts resolved commands, including movement. `last_skill` and `last_amount` describe the most recent result. Clients can project the meters for display. The RPC checks the server clock, membership, phase and resources under the round's game-state lock. The legacy `game_attack` entry point shares Sonic Blade's rules.
 
 ### Realtime and access
 

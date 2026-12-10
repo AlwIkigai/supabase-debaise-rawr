@@ -1,6 +1,7 @@
-import { CanvasTexture, Scene, Sprite, SpriteMaterial, SRGBColorSpace } from 'three'
+import { CanvasTexture, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three'
 import type { Player } from './game-view'
 import type { BattlefieldState } from './battlefield-canvas'
+import { createBattlefieldSpells } from './battlefield-spells'
 import { unitAppearance } from './battlefield-units'
 import sheetUrl from './assets/field-units.webp'
 
@@ -14,6 +15,11 @@ type Actor = {
   x: number
   z: number
   direction: number
+  fromX: number
+  fromZ: number
+  moveAt: number
+  diveAt: number
+  diveTarget: Vector3
   swingAt: number
   hitAt: number
 }
@@ -78,6 +84,7 @@ function impactTexture() {
 
 export function createBattlefieldAvatars(scene: Scene, invalidate: () => void) {
   const actors = new Map<string, Actor>()
+  const spells = createBattlefieldSpells(scene, invalidate)
   const spark = impactTexture()
   const sheet = new Image()
   let lastState: BattlefieldState | null = null
@@ -95,10 +102,25 @@ export function createBattlefieldAvatars(scene: Scene, invalidate: () => void) {
   sheet.src = sheetUrl
 
   function remove(actor: Actor) {
+    spells.charge(actor.player.id, null, actor.token.position, 0, 0)
     scene.remove(actor.token, actor.impact)
     actor.token.material.map?.dispose()
     actor.token.material.dispose()
     actor.impact.material.dispose()
+  }
+
+  const position = new Vector3()
+  function groundPosition(actor: Actor, time: number, reduced: boolean) {
+    const t = reduced ? 1 : Math.max(0, Math.min(1, (time - actor.moveAt) / .62))
+    const blend = t * t * (3 - 2 * t)
+    const x = actor.fromX + (actor.x - actor.fromX) * blend
+    const z = actor.fromZ + (actor.z - actor.fromZ) * blend
+    // Carry the units over the physical bridge deck, then fan back out on the grass.
+    const onDeck = 1 - Math.max(0, Math.min(1, (Math.abs(x) - 1.5) / .58))
+    const deckZ = Math.max(-.19, Math.min(.43, z))
+    position.set(x, .17 + onDeck * .11, z + (deckZ - z) * onDeck)
+    if (t < 1) position.y += Math.abs(Math.sin(t * Math.PI * 2)) * .19
+    return position
   }
 
   function update(state: BattlefieldState) {
@@ -108,45 +130,76 @@ export function createBattlefieldAvatars(scene: Scene, invalidate: () => void) {
     }
     const nextSlot = { sun: 0, moon: 0 }
     const now = performance.now() / 1000
+    const wallNow = Date.now()
+    const sameAct = lastState?.act === state.act && !state.finished
+    if (!sameAct) spells.clear()
     for (const p of state.players) {
+      const side = unitAppearance(p).side
+      const sign = side === 'sun' ? -1 : 1
+      const slot = nextSlot[side]++ % 3
+      const combat = p.combat
+      const lane = combat?.lane ?? 0
+      const homeZ = side === 'sun' ? [1.8, .16, 2.04][slot] : [.32, 1.95, 2.04][slot]
+      // Lead units hold the deck. The other two ranks stage at each physical bridgehead.
+      const x = sign * (lane === 2 ? -[2.15, 3.85, 2.95][slot]
+        : lane === 1 ? [.78, 1.93, 2.4][slot] : [2.2, 4.35, 3.4][slot])
+      const bridgeZ = side === 'sun' ? [.42, -.35, 1.68][slot] : [-.19, .95, 1.72][slot]
+      const farZ = side === 'sun' ? [.38, 1.65, 2.04][slot] : [1.66, .28, 2.02][slot]
+      const z = lane === 1 ? bridgeZ : lane === 2 ? farZ : homeZ
       const own = state.player?.id === p.id
       let actor = actors.get(p.id)
-      const side = unitAppearance(p).side
       if (!actor) {
         const token = new Sprite(new SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
         token.center.set(.5, .015)
         const impact = new Sprite(new SpriteMaterial({ map: spark, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
-        impact.renderOrder = 40
+        impact.renderOrder = 10
         impact.visible = false
         scene.add(token, impact)
-        actor = { player: p, own, token, impact, x: 0, z: 0, direction: 1, swingAt: -100, hitAt: -100 }
+        actor = { player: p, own, token, impact, x, z, direction: -sign, fromX: x, fromZ: z, moveAt: -100,
+          swingAt: -100, hitAt: -100, diveAt: -100, diveTarget: new Vector3() }
         actors.set(p.id, actor)
         paint(actor)
       } else {
-        if (state.act === 'rivalry' && lastState?.act === state.act && p.xp > actor.player.xp) {
-          actor.hitAt = now
-          if (!own) actor.swingAt = now
+        const previous = actor.player.combat
+        const origin = groundPosition(actor, now, false)
+        if (x !== actor.x || z !== actor.z) {
+          actor.fromX = origin.x
+          actor.fromZ = origin.z
+          actor.x = x
+          actor.z = z
+          actor.moveAt = sameAct ? now : -100
         }
+        if (sameAct && combat?.lastSkill && previous && combat.sequence > previous.sequence) {
+          const skill = combat.lastSkill
+          const target = skill === 'heal' ? new Vector3(sign * 3.68, 1.45, -.91)
+            : state.act === 'rivalry' ? new Vector3(-sign * 3.68, 1.45, -.91) : new Vector3(0, 1.53, -1.47)
+          spells.release(skill, origin, target, now)
+          if (skill === 'rising_phoenix') {
+            actor.diveAt = now
+            actor.diveTarget.copy(target)
+          }
+        } else if (sameAct && state.act === 'rivalry' && !combat?.sequence && p.xp > actor.player.xp) {
+          actor.swingAt = actor.hitAt = now
+        }
+        if (!sameAct) actor.swingAt = actor.hitAt = actor.diveAt = -100
         const refresh = actor.own !== own || actor.player.name !== p.name || actor.player.faction !== p.faction || actor.player.status !== p.status
         actor.player = p
         actor.own = own
         if (refresh) paint(actor)
       }
-      if (own && state.act === 'rivalry' && lastState?.act === state.act && state.strike !== lastState.strike) actor.swingAt = now
-      if (state.act !== 'rivalry') { actor.swingAt = -100; actor.hitAt = -100 }
-      const slot = nextSlot[side]++
-      const sign = side === 'sun' ? -1 : 1
+      const ready = combat?.castReadyAt
+      const casting = combat?.castSkill && combat.castPhase === state.act && !state.finished && ready != null && ready + 20_000 > wallNow
+      position.set(x - sign * .25, 1.44, z)
+      spells.charge(p.id, casting ? combat.castSkill + ':' + ready : null, position, now + ((ready ?? wallNow) - wallNow) / 1000, now)
       actor.direction = -sign
-      // Stagger ranks in depth so adjacent nameplates land on separate screen rows.
-      actor.x = sign * [2.2, 4.35, 3.4][slot % 3]
-      actor.z = side === 'sun' ? [1.8, .16, 3.0][slot % 3] : [.32, 1.95, 3.0][slot % 3]
+      actor.token.name = p.name
       actor.token.renderOrder = own ? 30 : 15 + slot
     }
     lastState = state
   }
 
   function animate(time: number, reducedMotion: boolean, pixelsPerUnit: number) {
-    let active = false
+    let active = spells.animate(time, reducedMotion)
     const unitWidth = Math.max(2.0, Math.min(3.45, 76 / pixelsPerUnit))
     for (const actor of actors.values()) {
       const swing = (time - actor.swingAt) / .46
@@ -154,8 +207,20 @@ export function createBattlefieldAvatars(scene: Scene, invalidate: () => void) {
       const swinging = !reducedMotion && swing >= 0 && swing < 1
       const impacting = !reducedMotion && hit >= 0 && hit < 1
       const step = swinging ? Math.sin(Math.PI * swing) : 0
-      actor.token.position.set(actor.x + actor.direction * step * 1.25, .17 + step * .36, actor.z)
-      actor.token.material.rotation = step * -.13 * actor.direction
+      const base = groundPosition(actor, time, reducedMotion)
+      actor.token.position.copy(base)
+      actor.token.position.x += actor.direction * step * 1.25
+      actor.token.position.y += step * .36
+      const dive = (time - actor.diveAt) / 1.04
+      const diving = !reducedMotion && dive >= 0 && dive < 1
+      if (diving) {
+        const t = dive < .58 ? dive / .58 : (1 - dive) / .42
+        const blend = t * t * (3 - 2 * t)
+        actor.token.position.lerp(actor.diveTarget, blend * .89)
+        actor.token.position.y += Math.sin(t * Math.PI) * .93
+      }
+      // Nameplates travel with their unit and remain upright through every technique.
+      active ||= diving || (!reducedMotion && time < actor.moveAt + .62)
       actor.token.scale.set(unitWidth, unitWidth * height / width, 1)
       actor.impact.visible = impacting
       if (impacting) {
@@ -176,6 +241,7 @@ export function createBattlefieldAvatars(scene: Scene, invalidate: () => void) {
     sheet.onload = null
     for (const actor of actors.values()) remove(actor)
     actors.clear()
+    spells.dispose()
     spark.dispose()
   } }
 }

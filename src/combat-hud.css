@@ -1,0 +1,139 @@
+.field-health {
+  position: absolute;
+  z-index: 1;
+  inset: 5px 6px auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 5px;
+  pointer-events: none;
+  color: #fff4df;
+  font: 650 .72rem/1.2 system-ui, sans-serif;
+}
+.field-health-bar {
+  --hp-color: #f5bc65;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 6px;
+  width: min(46%, 178px);
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid #ad946d8a;
+  border-radius: 2px;
+  background: #141827ed;
+  box-shadow: 0 2px 7px #070a1480;
+}
+.field-health-bar[data-side='moon'] { --hp-color: #c8adff; border-color: #a18fbc9c; }
+.field-health-bar[data-side='boss'] { --hp-color: #ff907b; margin-inline: auto; width: min(85%, 300px); }
+.field-health-bar b { font-variant-numeric: tabular-nums; }
+.field-health-bar small { font-size: .62rem; font-weight: 550; color: #e7dfd1; }
+.shell .game .field-health-bar progress, .shell .game .combat-pool progress, .shell .game .cast-chant progress {
+  display: block;
+  grid-column: 1 / -1;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #414157;
+  color: var(--hp-color, #9dcdfa);
+}
+.shell .game .field-health-bar progress::-webkit-progress-bar, .shell .game .combat-pool progress::-webkit-progress-bar, .shell .game .cast-chant progress::-webkit-progress-bar { background: #414157; }
+.shell .game .field-health-bar progress::-webkit-progress-value, .shell .game .combat-pool progress::-webkit-progress-value, .shell .game .cast-chant progress::-webkit-progress-value { background: var(--hp-color, #9dcdfa); }
+.shell .game .field-health-bar progress::-moz-progress-bar, .shell .game .combat-pool progress::-moz-progress-bar, .shell .game .cast-chant progress::-moz-progress-bar { background: var(--hp-color, #9dcdfa); }
+.combat-console {
+  container-type: inline-size;
+  min-width: 0;
+  border-top: 1px solid #a88a66;
+  padding: clamp(6px, 1.2vw, 14px);
+  background: linear-gradient(125deg, #262337, #14192b 72%);
+  color: #f9ecd8;
+  font: 600 .82rem/1.25 system-ui, sans-serif;
+  text-align: left;
+}
+.combat-readout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .8fr) minmax(0, 1fr); gap: 8px; align-items: center; padding-bottom: 7px; border-bottom: 1px solid #736079; }
+.combat-pool { display: grid; grid-template-columns: 1fr auto; gap: 3px; align-items: center; font-variant-numeric: tabular-nums; }
+.combat-pool > span:first-child, .combat-location small { font-size: .65rem; letter-spacing: .07em; text-transform: uppercase; color: #c9bbd1; }
+.combat-pool strong { font-size: .8rem; white-space: nowrap; }
+.combat-pool strong small { color: #b5b2c9; font-weight: 500; }
+.combat-pool--mp { color: #a6d9ff; }
+.combat-pool--valor { color: #ffd995; }
+.valor-pips { grid-column: 1 / -1; display: flex; gap: 3px; }
+.valor-pips i { flex: 1; display: block; height: 4px; transform: skewX(-18deg); background: #555065; }
+.valor-pips i[data-charged] { background: #ffd995; }
+.combat-location { display: grid; gap: 1px; padding-left: 7px; border-left: 1px solid #64596b; }
+.combat-location strong { color: #f5e4c7; font-size: .81rem; }
+.combat-command-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 3px; margin-block: 8px 5px; }
+.combat-command-heading > strong { font: 700 clamp(.98rem, 3.5vw, 1.1rem)/1.2 var(--display, Georgia, serif); }
+.combat-command-heading > span { color: #b8e5c9; font-size: .68rem; font-variant-numeric: tabular-nums; }
+.combat-command-heading > span[data-recovering] { color: #ffd49b; }
+.combat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.combat-art, .combat-movement button, .cast-release {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #81718c;
+  border-radius: 3px;
+  box-shadow: inset 0 1px #ffffff14;
+  color: #f9efdc;
+  background: linear-gradient(155deg, #40364c, #26283f 75%);
+  font: inherit;
+}
+.combat-art { position: relative; display: flex; align-items: center; gap: 5px; padding: 5px; text-align: left; }
+.combat-art .skill-art, .cast-heading .skill-art { flex: 0 0 auto; width: clamp(25px, 7cqi, 38px); height: clamp(25px, 7cqi, 38px); }
+.combat-art-copy { display: grid; gap: 2px; min-width: 0; }
+.combat-art-metrics { font: 650 .64rem/1.1 system-ui,sans-serif; color: #ffdda1; }
+.combat-art:disabled .combat-art-metrics { color: #ddd0b9; }
+.combat-art-copy strong, .combat-movement strong { font-size: .79rem; line-height: 1.15; }
+.combat-art-copy small, .combat-movement small { font-size: .65rem; line-height: 1.25; color: #e3d2bc; overflow-wrap: anywhere; }
+.combat-art kbd { display: none; }
+.combat-art:not(:disabled):hover, .combat-movement button:not(:disabled):hover { border-color: #face88; background: #4f4052; }
+.combat-art:not(:disabled):active, .combat-movement button:not(:disabled):active { box-shadow: inset 0 0 0 2px #e9be83; }
+.combat-console button:disabled { opacity: 1; cursor: not-allowed; border-color: #4b4b60; background: #242535; color: #c9c5cd; }
+.combat-console button:disabled .skill-art { filter: saturate(.35); opacity: .68; }
+.combat-console button:disabled small { color: #bdb6c8; }
+.combat-movement { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px; margin-top: 6px; }
+.combat-movement button { display: grid; justify-items: start; align-content: center; gap: 2px; padding: 4px 8px; text-align: left; background: #273339; border-color: #788f8e; }
+.combat-movement button:last-child { text-align: right; justify-items: end; }
+.combat-console .combat-reward, .combat-console .combat-error { margin: 6px 0 0; font: inherit; }
+.combat-reward { color: #bdfbd7; }
+.combat-reward:empty { display: none; }
+.combat-error { color: #ffc2aa; }
+.cast-chant { display: grid; gap: 8px; padding-block: 9px 1px; }
+.cast-heading { display: flex; align-items: center; gap: 7px; }
+.cast-heading > div { display: grid; gap: 2px; }
+.cast-heading small { color: #e1c9fa; }
+.cast-time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.shell .game .cast-chant progress { --hp-color: #c9a4ff; }
+.cast-input-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.cast-input-row input { width: 100%; min-width: 0; min-height: 44px; padding: .4rem; border: 1px solid #8d7ba2; color: #faf2ec; background: #171b2e; font: 1rem/1.2 system-ui, sans-serif; }
+.cast-release { padding: .45rem .75rem; background: #635080; }
+@container (min-width: 440px) {
+  .combat-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .combat-grid kbd { display: block; margin: 0 0 auto auto; font: 600 .62rem/1 monospace; color: #cabecc; }
+}
+@container (min-width: 720px) {
+  .combat-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
+}
+.field-dialog .combat-console { flex: 0 1 auto; max-height: 49dvh; overflow: auto; overscroll-behavior: contain; }
+@media (min-width: 760px), (orientation: landscape) and (min-width: 560px) {
+  .field-dialog .field-content:has(.combat-console[data-armed]) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) clamp(235px, 32vw, 440px);
+    grid-template-rows: minmax(0,1fr) auto;
+  }
+  .field-dialog .field-content:has(.combat-console[data-armed]) .field-stage { grid-area: 1 / 1; }
+  .field-dialog .field-content:has(.combat-console[data-armed]) .field-toolbar { grid-area: 2 / 1; }
+  .field-dialog .combat-console[data-armed] { grid-area: 1 / 2 / 3 / 3; max-height: none; border-top: 0; border-left: 1px solid #927d83; }
+}
+@media (max-width: 380px) {
+  .field-health-bar { grid-template-columns: 1fr; gap: 1px; width: auto; min-width: 28%; padding: 3px 5px; font-size: .65rem; }
+  .field-health-bar b { font-size: .63rem; }
+}
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 480px) {
+  .field-dialog .field-content:has(.combat-console[data-armed]) { grid-template-columns: minmax(0,1fr) clamp(288px, 40vw, 340px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell .game .combat-console *, .shell .game .field-health * { animation-duration: 0s; transition-duration: 0s; }
+}

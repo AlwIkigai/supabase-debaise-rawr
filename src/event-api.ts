@@ -35,6 +35,10 @@ type Database = {
       game_me: { Args: { p_event_id: string }; Returns: GamePlayerRow[] }
       game_my_vote: { Args: { p_event_id: string }; Returns: boolean | null }
       game_advance: { Args: { p_event_id: string; p_expected_phase: GamePhase; p_next_phase: GamePhase }; Returns: GameStateRow[] }
+      game_technique: {
+        Args: { p_event_id: string; p_attack_number: number; p_technique: string; p_chant: string | null }
+        Returns: GamePlayerRow[]
+      }
       game_attack: { Args: { p_event_id: string; p_attack_number: number }; Returns: GamePlayerRow[] }
       game_vote: { Args: { p_event_id: string; p_accept: boolean }; Returns: GameStateRow[] }
       game_sacrifice: { Args: { p_event_id: string; p_recipient_player_id: string; p_confirmed: boolean }; Returns: GamePlayerRow[] }

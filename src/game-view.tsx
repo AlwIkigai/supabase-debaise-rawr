@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BattlefieldMap } from './battlefield-map'
+import { skills, type CombatCommand, type CombatState } from './combat'
 import './battle.css'
 
 export type Faction = 'sun' | 'moon'
@@ -16,6 +17,7 @@ export interface Player {
   xp: number
   power: number
   queuePosition: number | null
+  combat: CombatState
 }
 
 export interface GameState {
@@ -31,13 +33,13 @@ export interface GameState {
   finished: boolean
 }
 
-export type GameAction = { type: 'attack' | 'finale' } | { type: 'vote'; accept: boolean } | { type: 'sacrifice'; target: string }
+export type GameAction = { type: 'finale' } | { type: 'vote'; accept: boolean } | { type: 'sacrifice'; target: string }
+  | { type: 'technique'; technique: CombatCommand; chant?: string }
 
 const factionNames = { sun: 'Order of the Sun', moon: 'Order of the Moon' }
 const factionSigils = { sun: '☀︎', moon: '☾' }
 const sceneTitles = { lobby: 'Gather your forces', rivalry: 'The Battle for the Bridge', cooperation: 'The Common Enemy', sacrifice: 'The Ultimate Sacrifice', eclipse: 'The Last Sun and Last Moon' }
 const chapterLabels = { rivalry: 'Act I', cooperation: 'Act II', sacrifice: 'Act III', eclipse: 'Finale' }
-const initialFactionHealth = 1000
 export const actNames = { lobby: 'Lobby', rivalry: 'Act I · Rivalry', cooperation: 'Act II · Cooperation', sacrifice: 'Act III · Sacrifice', eclipse: 'Eclipse' }
 
 export function detectDeviceOS(): DeviceOS {
@@ -51,7 +53,7 @@ export function detectDeviceOS(): DeviceOS {
 const dailyJoinPrompt: Record<Act, string> = {
   lobby: 'Enlist now to stand with your order when Act I begins.',
   rivalry: 'Join the battle now and attack for your faction.',
-  cooperation: 'Join now to cast your vote on the alliance.',
+  cooperation: 'Join either order to weaken the common enemy. Vote for the alliance to finish it.',
   sacrifice: 'Join now to stand for your faction. If another ally remains, you can pass your power to an opponent.',
   eclipse: 'Join now to rally behind your champion. If your order has no champion, you can claim its final attack.',
 }
@@ -70,40 +72,35 @@ export function DeviceConsent({ busy, onJoin, dailyAct }: { busy: boolean; daily
   )
 }
 
-function BossHealth({ label, health, maxHealth }: { label: string; health: number; maxHealth: number }) {
-  return (
-    <div className="game-meter game-boss-health">
-      <span className="game-meter-label"><strong>{label}</strong>{' '}<span className="game-value" key={health}>{health} / {maxHealth} HP</span></span>
-      <progress aria-label={label} max={maxHealth} value={health} />
-    </div>
-  )
-}
-
-function useAttackReward(player?: Player) {
+function useCombatReceipt(player?: Player) {
   const id = player?.id
   const xp = player?.xp ?? 0
-  const confirmed = useRef({ id, xp })
+  const sequence = player?.combat.sequence ?? 0
+  const skill = player?.combat.lastSkill
+  const amount = player?.combat.lastAmount ?? 0
+  const confirmed = useRef({ id, xp, sequence })
   const [reward, setReward] = useState('')
 
   useEffect(() => {
     const previous = confirmed.current
-    confirmed.current = { id, xp }
-    const gain = id && previous.id === id ? xp - previous.xp : 0
-    if (gain <= 0) {
+    confirmed.current = { id, xp, sequence }
+    if (!id || previous.id !== id || sequence <= previous.sequence || !skill) {
       setReward('')
       return
     }
-    setReward(`+${gain} XP earned`)
+    const gain = xp - previous.xp
+    const result = skill === 'advance' ? 'Advanced' : skill === 'retreat' ? 'Retreated'
+      : skill === 'heal' ? `Heal · +${amount} HP` : `${skills[skill].label} · ${amount} damage`
+    setReward(gain > 0 ? result + ` · +${gain} XP earned` : result)
     const timer = window.setTimeout(() => setReward(''), 2200)
     return () => window.clearTimeout(timer)
-  }, [id, xp])
+  }, [id, xp, sequence, skill, amount])
 
   return reward
 }
 
 export function GameView({ game, pending, scheduled = false, actionError, onAction }: { game: GameState; scheduled?: boolean; pending: boolean; actionError?: string; onAction: (action: GameAction) => void }) {
   const section = useRef<HTMLElement>(null)
-  const [strike, setStrike] = useState(0)
   const [targetId, setTargetId] = useState('')
   const [confirmingId, setConfirmingId] = useState('')
   const { act, player, players, factions, voting, boss, champions, ready, legends, finished } = game
@@ -114,8 +111,8 @@ export function GameView({ game, pending, scheduled = false, actionError, onActi
   const confirming = selectedTarget && confirmingId === selectedTarget.id
   const acceptance = voting.eligible ? Math.floor(100 * voting.accepted / voting.eligible) : 0
   const rivalryEnded = factions.some((faction) => faction.health === 0)
-  const canAttack = act === 'rivalry' && canPlay && !rivalryEnded
-  const reward = useAttackReward(act === 'rivalry' && canPlay && player ? player : undefined)
+  const combatOpen = canPlay && !finished && (act === 'rivalry' || act === 'cooperation')
+  const reward = useCombatReceipt(combatOpen && player ? player : undefined)
   const champion = player?.faction && champions.some(other => other.id === player.id)
   const hasBattleCommand = canPlay && !pending && (
     (act === 'cooperation' && !voting.passed)
@@ -123,10 +120,9 @@ export function GameView({ game, pending, scheduled = false, actionError, onActi
     || (act === 'eclipse' && !finished && champion && player?.faction && !ready[player.faction])
   )
 
-  function attack() {
-    if (!canAttack || pending) return
-    setStrike(count => count + 1)
-    onAction({ type: 'attack' })
+  function issueTechnique(technique: CombatCommand, chant?: string) {
+    if (!combatOpen || pending) return
+    onAction({ type: 'technique', technique, chant })
   }
 
   function focusBattleCommand() {
@@ -145,28 +141,23 @@ export function GameView({ game, pending, scheduled = false, actionError, onActi
         <span key={act} className="battle-illustration" aria-hidden="true" />
         {act !== 'lobby' && <p className="game-act" role="status"><span key={act}>{chapterLabels[act]}</span></p>}
         <h2 id="game-title">{finished && act === 'eclipse' ? endingTitle : sceneTitles[act]}</h2>
-        <BattlefieldMap game={game} strike={strike} onAttack={canAttack ? attack : undefined} pending={pending} reward={reward} actionError={actionError}
+        <BattlefieldMap game={game} onTechnique={combatOpen ? issueTechnique : undefined} pending={pending} reward={reward} actionError={actionError}
           onBattleCommands={hasBattleCommand ? focusBattleCommand : undefined} />
       </header>
 
       {act === 'lobby' && <p className="muted">{player?.status === 'waitlisted' ? 'You’ll join your faction if a spot opens before Act I.' : lobbyMessage}</p>}
 
       {act === 'rivalry' && <>
-        <p className="muted">{rivalryEnded ? rivalryMessage : canPlay ? 'Attack to earn XP and damage the opposing faction.' : 'Watch the factions battle for control.'}</p>
-        {canAttack && <button className="primary game-action strike-command" disabled={pending} aria-label={pending ? 'Attacking…' : 'Attack'} onClick={attack}>{pending ? 'Attacking…' : player?.faction === 'moon' ? 'Attack · Crescent slash' : 'Attack · Solar cleave'}</button>}
-        {canPlay && player && <p className="battle-reward" role="status" aria-atomic="true">
-          {reward && <span key={player.xp}>{reward}</span>}
-        </p>}
+        {(rivalryEnded || !canPlay) && <p className="muted">{rivalryEnded ? rivalryMessage : 'Watch the factions battle for control.'}</p>}
       </>}
 
       {act === 'cooperation' && <>
-        <p className="muted">The Sun can strike and the Moon can shield. {scheduled ? 'At least 80% of active players must accept, with a vote from each faction in play. A lone player can accept.' : 'At least 80% of active players must accept, with both factions represented.'}</p>
+        <p className="muted">Both orders can weaken the common enemy. An alliance delivers the final blow. {scheduled ? 'At least 80% of active players must accept, with a vote from each faction in play. A lone player can accept.' : 'At least 80% of active players must accept, with both factions represented.'}</p>
         {canPlay && !voting.passed && <div className="game-buttons">
           <button className="primary" data-battle-command disabled={pending || voting.vote === true} onClick={() => onAction({ type: 'vote', accept: true })}>{voting.vote === true ? 'Accepted' : 'Accept'}</button>
           <button className="secondary" data-battle-command disabled={pending || voting.vote === false} onClick={() => onAction({ type: 'vote', accept: false })}>{voting.vote === false ? 'Refused' : 'Refuse'}</button>
         </div>}
         <div className="game-meter" role="status"><strong className="game-value" key={acceptance}>{acceptance}% accepted</strong><progress aria-label="Cooperation acceptance" max={100} value={acceptance} /><span>{voting.accepted} of {voting.eligible} active players{voting.passed ? ' · Common enemy defeated' : ''}</span></div>
-        {boss.maxHealth > 0 && <BossHealth label="Common enemy health" {...boss} />}
       </>}
 
       {act === 'sacrifice' && <>
@@ -187,11 +178,9 @@ export function GameView({ game, pending, scheduled = false, actionError, onActi
             {confirming && <button className="secondary" disabled={pending} onClick={() => setConfirmingId('')}>Cancel</button>}
           </div>
         </div>)}
-        {boss.maxHealth > 0 && <BossHealth label="Final boss health" {...boss} />}
       </>}
 
       {act === 'eclipse' && <>
-        {scheduled && boss.maxHealth > 0 && <BossHealth label="Final boss health" {...boss} />}
         <ul className="game-roster game-champions" aria-label="Champions">{champions.map((champion) => <li key={champion.id} data-faction={champion.faction}>
           <span>{champion.faction === 'sun' ? 'The Last Sun' : 'The Last Moon'} · {champion.name}</span><strong>{champion.power} power{champion.faction && ready[champion.faction] ? ' · Ready' : ''}</strong>
         </li>)}</ul>
@@ -209,7 +198,6 @@ export function GameView({ game, pending, scheduled = false, actionError, onActi
       <div className="faction-grid" aria-label="Faction standings">
         {factions.map((faction) => <div className={`faction-card faction-card--${faction.faction}`} key={faction.faction}>
           <strong><span className="faction-sigil" aria-hidden="true">{factionSigils[faction.faction]}</span>{' '}{factionNames[faction.faction]}</strong>
-          {act === 'rivalry' && <><progress aria-label={`${factionNames[faction.faction]} health`} max={initialFactionHealth} value={faction.health} /><span className="game-value" key={faction.health}>{faction.health} HP</span></>}
           <span>{faction.players} playing · {faction.score} points</span>
         </div>)}
       </div>

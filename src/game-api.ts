@@ -1,4 +1,5 @@
 import { ensureParticipantSession, getClient, getParticipantClient } from './event-api'
+import type { CombatCommand, CombatSkill } from './combat'
 import type { Act, DeviceOS, Faction, GameAction, GameState, Player } from './game-view'
 
 export type GamePhase = Act | 'finished'
@@ -38,6 +39,16 @@ export interface GamePlayerRow {
   level: number
   power: number
   attack_count: number
+  mp: number
+  mp_updated_at: string
+  ready_at: string
+  valor: number
+  lane: number
+  cast_skill: CombatSkill | null
+  cast_ready_at: string | null
+  cast_phase: Act | null
+  last_skill: CombatCommand | null
+  last_amount: number
   joined_at: string
 }
 
@@ -105,8 +116,10 @@ export async function playGame(eventId: string, player: GamePlayerRow, action: G
   const client = getParticipantClient()
   const p_event_id = eventId
   switch (action.type) {
-    case 'attack': {
-      const { error } = await client.rpc('game_attack', { p_event_id, p_attack_number: player.attack_count + 1 }).single()
+    case 'technique': {
+      const { error } = await client.rpc('game_technique', {
+        p_event_id, p_attack_number: player.attack_count + 1, p_technique: action.technique, p_chant: action.chant ?? null,
+      }).single()
       if (error) throw error
       break
     }
@@ -130,7 +143,16 @@ export async function playGame(eventId: string, player: GamePlayerRow, action: G
 
 function displayPlayer(row: GamePlayerRow): Player {
   const group = row.faction === 'sun' ? 'Sun' : row.faction === 'moon' ? 'Moon' : 'Spectator'
-  return { id: row.id, name: `${group} ${row.id.slice(0, 4).toUpperCase()}`, faction: row.faction, status: row.player_state, level: row.level, xp: row.xp, power: row.power, queuePosition: row.queue_position }
+  return {
+    id: row.id, name: `${group} ${row.id.slice(0, 4).toUpperCase()}`, faction: row.faction, status: row.player_state,
+    level: row.level, xp: row.xp, power: row.power, queuePosition: row.queue_position,
+    combat: {
+      sequence: row.attack_count, mp: row.mp ?? 40, mpUpdatedAt: Date.parse(row.mp_updated_at) || Date.now(),
+      valor: row.valor ?? 0, lane: row.lane ?? 0, readyAt: Date.parse(row.ready_at) || 0,
+      castSkill: row.cast_skill ?? null, castReadyAt: row.cast_ready_at ? Date.parse(row.cast_ready_at) : null,
+      castPhase: row.cast_phase ?? null, lastSkill: row.last_skill ?? null, lastAmount: row.last_amount ?? 0,
+    },
+  }
 }
 
 export function toGameView(snapshot: GameSnapshot, summary: GameStateRow): GameState {

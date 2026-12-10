@@ -26,3 +26,14 @@ export function makeFormations(players: readonly Player[], me: Player | null, pe
     ...moon.slice(index * perSide, (index + 1) * perSide),
   ])
 }
+
+// Relative positions share the 3D map's three banks and leave room for adjacent nameplates.
+export function illustratedUnitPosition(players: readonly Player[], index: number) {
+  const player = players[index]
+  const sun = unitAppearance(player).side === 'sun'
+  const slot = players.slice(0, index).filter(other => (unitAppearance(other).side === 'sun') === sun).length % 3
+  const lane = player.combat?.lane ?? 0
+  const west = lane === 2 ? [65, 77, 69][slot] : lane === 1 ? [43, 34, 38][slot] : [26, 12, 22][slot]
+  const bottom = sun ? [4, 35, 58][slot] : [18, 48, 35][slot]
+  return { left: (sun ? west : 100 - west) + '%', bottom: bottom + '%' }
+}
