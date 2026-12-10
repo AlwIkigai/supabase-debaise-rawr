@@ -4,6 +4,7 @@ import { Admin } from './admin'
 import { joinCodePattern, normalizeCode, supabase } from './event-api'
 import { JoinForm, Lobby } from './lobby'
 import './styles.css'
+import './war.css'
 
 if (location.pathname === '/' && new URLSearchParams(location.search).get('admin') === '1') {
   history.replaceState(null, '', `/admin${location.hash}`)
@@ -11,14 +12,27 @@ if (location.pathname === '/' && new URLSearchParams(location.search).get('admin
 }
 
 function Landing() {
-  return <>
+  return (
     <section className="war-hero" aria-labelledby="war-title">
-      <h1 id="war-title">DEVICE WAR</h1>
-      <p className="war-match"><span>Apple</span> vs <span>Android</span></p>
-      <p className="war-tagline">Some people just want to watch the world burn.</p>
-      <a className="primary war-cta" href="/?join">Join the War <span aria-hidden="true">↗</span></a>
+      <div className="war-hero-content">
+        <div className="war-crest" aria-hidden="true"><span>✦</span></div>
+        <h1 id="war-title">DEVICE WAR</h1>
+        <p className="war-match"><span className="war-moon">Apple</span> vs <span className="war-sun">Android</span></p>
+        <p className="war-tagline">Some people just want to watch the world burn.</p>
+        <a className="primary war-cta" href="/?join">Join the War <span aria-hidden="true">⟶</span></a>
+      </div>
+      <div className="war-orders">
+        <div className="war-order war-sun">
+          <span className="war-sigil" aria-hidden="true">☀︎</span>
+          <div><strong>Order of the Sun</strong><small>Android</small></div>
+        </div>
+        <div className="war-order war-moon">
+          <span className="war-sigil" aria-hidden="true">☾</span>
+          <div><strong>Order of the Moon</strong><small>Apple</small></div>
+        </div>
+      </div>
     </section>
-  </>
+  )
 }
 
 function Unavailable({ id }: { id?: string }) {
@@ -29,9 +43,11 @@ function App() {
   const params = new URLSearchParams(window.location.search)
   const isAdmin = /^\/admin\/?$/.test(location.pathname)
   const code = normalizeCode(params.get('join') ?? '')
+  const isJoin = params.has('join') || location.hash === '#join'
+  const isLanding = !isAdmin && !isJoin
 
   return (
-    <div className="shell">
+    <div className={`shell${isAdmin ? '' : ' shell--player'}${isLanding ? ' shell--landing' : ''}`}>
       <header className="site-header">
         <a className="brand" href="/">
           <span className="brand-mark" aria-hidden="true">DW</span>
@@ -45,7 +61,7 @@ function App() {
       <main className={isAdmin ? 'main main--admin' : 'main'}>
         {isAdmin ? (supabase ? <Admin /> : <Unavailable />)
           : joinCodePattern.test(code) ? (supabase ? <Lobby key={code} code={code} /> : <Unavailable />)
-          : params.has('join') || location.hash === '#join' ? (supabase ? <JoinForm /> : <Unavailable />)
+          : isJoin ? (supabase ? <JoinForm /> : <Unavailable />)
           : <Landing />}
       </main>
     </div>

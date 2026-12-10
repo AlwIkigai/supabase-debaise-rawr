@@ -34,7 +34,7 @@ export function JoinForm() {
 
   return (
     <section className="entry card" id="join" aria-labelledby="join-title">
-      <div className="title-mark" aria-hidden="true"><i /><i /><i /></div>
+      <div className="war-crest war-crest--small" aria-hidden="true"><span>✦</span></div>
       <h1 id="join-title">Join an event</h1>
       <p className="muted">Select your event or enter the code from your host.</p>
       {loading ? <p role="status">Loading events…</p> : listError ? <Feedback>{listError}</Feedback>
@@ -157,7 +157,7 @@ export function Lobby({ code }: { code: string }) {
   }[event.status]
 
   return (
-    <section className="card entry lobby" aria-labelledby="lobby-title">
+    <section className="card entry lobby" data-game-active={gameView && gameView.act !== 'lobby' ? true : undefined} aria-labelledby="lobby-title">
       <div className="lobby-top"><Status status={event.status} /><span className="join-tag">{event.join_code}</span></div>
       <div className="lobby-intro">
         <div><h1 id="lobby-title">{event.name}</h1><p className="muted">{statusMessage}</p></div>
@@ -168,8 +168,8 @@ export function Lobby({ code }: { code: string }) {
       </div>
       <div className="count-block" role="status">
         <strong>{event.participant_count.toLocaleString()}</strong>
-        <span>{event.participant_count === 1 ? 'Registered participant' : 'Registered participants'}</span>
-        <small>{live ? 'Live' : 'Connecting to live updates…'}</small>
+        <div><span>{event.participant_count === 1 ? 'Registered participant' : 'Registered participants'}</span>
+          <small>{live ? 'Live' : 'Connecting to live updates…'}</small></div>
       </div>
       <Feedback>{joinError || error || game.error}</Feedback>
       {game.error && <button className="secondary" onClick={() => void game.refresh()}>Retry game connection</button>}

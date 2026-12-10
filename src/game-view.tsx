@@ -56,6 +56,15 @@ export function DeviceConsent({ busy, onJoin }: { busy: boolean; onJoin: (device
   )
 }
 
+function BossHealth({ label, health, maxHealth }: { label: string; health: number; maxHealth: number }) {
+  return (
+    <div className="game-meter game-boss-health">
+      <span className="game-meter-label"><strong>{label}</strong>{' '}<span className="game-value" key={health}>{health} / {maxHealth} HP</span></span>
+      <progress aria-label={label} max={maxHealth} value={health} />
+    </div>
+  )
+}
+
 export function GameView({ game, pending, onAction }: { game: GameState; pending: boolean; onAction: (action: GameAction) => void }) {
   const [targetId, setTargetId] = useState('')
   const [confirmingId, setConfirmingId] = useState('')
@@ -69,19 +78,19 @@ export function GameView({ game, pending, onAction }: { game: GameState; pending
   const rivalryEnded = factions.some((faction) => faction.health === 0)
 
   return (
-    <section className="game" aria-labelledby="game-title">
-      <p className="game-act">{actNames[act]}</p>
+    <section className="game" data-act={act} data-faction={player?.faction} data-player-status={player?.status} data-finished={finished || undefined} aria-labelledby="game-title">
+      <p className="game-act" role="status"><span key={act}>{actNames[act]}</span></p>
       {player && <p className="game-identity" role="status">
         {player.faction ? factionNames[player.faction] : 'Spectator'}
-        {player.status === 'active' && ` · Level ${player.level} · ${player.xp} XP · ${player.power} Power`}
+        {player.status === 'active' && <> · Level {player.level} · <span className="game-value" key={player.xp}>{player.xp} XP</span> · {player.power} Power</>}
         {player.status === 'ghost' && ' · Ghost spectator'}
         {player.status === 'waitlisted' && ` · Waitlisted${player.queuePosition ? ` · Position ${player.queuePosition}` : ''}`}
       </p>}
       <div className="faction-grid" aria-label="Faction standings">
         {factions.map((faction) => <div className={`faction-card faction-card--${faction.faction}`} key={faction.faction}>
-          <strong>{factionNames[faction.faction]}</strong>
+          <strong><span className="faction-sigil" aria-hidden="true">{faction.faction === 'sun' ? '☀︎' : '☾'}</span>{' '}{factionNames[faction.faction]}</strong>
           <span>{faction.players} playing · {faction.score} points</span>
-          {act === 'rivalry' && <><progress aria-label={`${factionNames[faction.faction]} health`} max={initialFactionHealth} value={faction.health} /><span>{faction.health} HP</span></>}
+          {act === 'rivalry' && <><progress aria-label={`${factionNames[faction.faction]} health`} max={initialFactionHealth} value={faction.health} /><span className="game-value" key={faction.health}>{faction.health} HP</span></>}
         </div>)}
       </div>
 
@@ -90,7 +99,7 @@ export function GameView({ game, pending, onAction }: { game: GameState; pending
       {act === 'rivalry' && <>
         <h2 id="game-title">The Device War</h2>
         <p className="muted">{rivalryEnded ? 'The battle is over. Wait for your host to open Act II.' : canPlay ? 'Attack to earn XP and damage the opposing faction.' : 'Watch the factions battle for control.'}</p>
-        {canPlay && !rivalryEnded && <button className="primary game-action" disabled={pending} onClick={() => onAction({ type: 'attack' })}>Attack</button>}
+        {canPlay && !rivalryEnded && <button className="primary game-action" disabled={pending} onClick={() => onAction({ type: 'attack' })}>{pending ? 'Attacking…' : 'Attack'}</button>}
         {players.some((other) => other.xp > 0) && <ol className="game-roster" aria-label="XP leaderboard">
           {players.filter((other) => other.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 5).map((other) =>
             <li key={other.id}><span>{other.name}</span><strong>{other.xp} XP</strong></li>)}
@@ -98,10 +107,10 @@ export function GameView({ game, pending, onAction }: { game: GameState; pending
       </>}
 
       {act === 'cooperation' && <>
-        <h2 id="game-title">The Common Enemy</h2>
+        <div className="game-boss"><h2 id="game-title">The Common Enemy</h2></div>
         <p className="muted">The Sun can strike and the Moon can shield. At least 80% of active players must accept, with both factions represented.</p>
-        <div className="game-meter" role="status"><strong>{acceptance}% accepted</strong><progress aria-label="Cooperation acceptance" max={100} value={acceptance} /><span>{voting.accepted} of {voting.eligible} active players{voting.passed ? ' · Common enemy defeated' : ''}</span></div>
-        {boss.maxHealth > 0 && <progress aria-label="Common enemy health" max={boss.maxHealth} value={boss.health} />}
+        <div className="game-meter" role="status"><strong className="game-value" key={acceptance}>{acceptance}% accepted</strong><progress aria-label="Cooperation acceptance" max={100} value={acceptance} /><span>{voting.accepted} of {voting.eligible} active players{voting.passed ? ' · Common enemy defeated' : ''}</span></div>
+        {boss.maxHealth > 0 && <BossHealth label="Common enemy health" {...boss} />}
         {canPlay && !voting.passed && <div className="game-buttons">
           <button className="primary" disabled={pending || voting.vote === true} onClick={() => onAction({ type: 'vote', accept: true })}>{voting.vote === true ? 'Accepted' : 'Accept'}</button>
           <button className="secondary" disabled={pending || voting.vote === false} onClick={() => onAction({ type: 'vote', accept: false })}>{voting.vote === false ? 'Refused' : 'Refuse'}</button>
@@ -111,14 +120,14 @@ export function GameView({ game, pending, onAction }: { game: GameState; pending
       {act === 'sacrifice' && <>
         <h2 id="game-title">The Ultimate Sacrifice</h2>
         <p className="muted">Transfer your power to an active player of the other faction. You’ll watch the rest as a ghost.</p>
-        {boss.maxHealth > 0 && <progress aria-label="Final boss health" max={boss.maxHealth} value={boss.health} />}
+        {boss.maxHealth > 0 && <BossHealth label="Final boss health" {...boss} />}
         {canPlay && (factionRemaining <= 1 ? <p className="joined">You are your faction’s last survivor.</p> : <div className="form">
           <label htmlFor="sacrifice-target">Pass your power to</label>
           <select id="sacrifice-target" value={selectedTarget?.id ?? ''} disabled={pending} onChange={(event) => { setTargetId(event.target.value); setConfirmingId('') }}>
             <option value="">Select an opposing player</option>
             {targets.map((target) => <option value={target.id} key={target.id}>{target.name} · Level {target.level}</option>)}
           </select>
-          {confirming && <p className="muted">Give all your power to {selectedTarget.name} and become a ghost?</p>}
+          {confirming && <p className="muted game-confirmation" role="status">Give all your power to {selectedTarget.name} and become a ghost?</p>}
           <div className="game-buttons">
             <button className="primary" disabled={!selectedTarget || pending} onClick={() => {
               if (!selectedTarget) return
@@ -132,7 +141,7 @@ export function GameView({ game, pending, onAction }: { game: GameState; pending
 
       {act === 'eclipse' && <>
         <h2 id="game-title">{finished ? 'The world is saved' : 'Eclipse'}</h2>
-        <ul className="game-roster" aria-label="Champions">{champions.map((champion) => <li key={champion.id}>
+        <ul className="game-roster game-champions" aria-label="Champions">{champions.map((champion) => <li key={champion.id} data-faction={champion.faction}>
           <span>{champion.faction === 'sun' ? 'The Last Sun' : 'The Last Moon'} · {champion.name}</span><strong>{champion.power} power{champion.faction && ready[champion.faction] ? ' · Ready' : ''}</strong>
         </li>)}</ul>
         {!finished && canPlay && player?.faction && champions.some((champion) => champion.id === player.id) && <button className="primary game-action" disabled={pending || ready[player.faction]} onClick={() => onAction({ type: 'finale' })}>{ready[player.faction] ? 'Waiting for the other champion' : 'Unleash final attack'}</button>}
@@ -142,6 +151,7 @@ export function GameView({ game, pending, onAction }: { game: GameState; pending
         <h3 id="legends-title">Hall of Legends</h3>
         <ul className="game-roster">{legends.map((legend) => <li key={legend.id}><span>{legend.name}</span><span>{legend.faction ? factionNames[legend.faction] : 'Spectator'}</span></li>)}</ul>
       </section>}
+      {canPlay && pending && <p className="game-pending" role="status">Sending action…</p>}
     </section>
   )
 }
