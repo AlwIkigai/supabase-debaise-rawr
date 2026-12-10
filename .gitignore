@@ -1,0 +1,25 @@
+# Local environment variables and credentials
+.env
+.env.*
+*.env
+*.env.*
+.envrc
+.envrc.*
+.netrc
+.npmrc
+credentials.json
+secrets.json
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Local Vercel and Supabase metadata
+.vercel/
+supabase/.temp/
+supabase/.branches/
+
+# Application dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
