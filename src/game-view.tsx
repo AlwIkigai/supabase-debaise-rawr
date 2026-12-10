@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { BattlefieldMap } from './battlefield-map'
 import './battle.css'
 
 export type Faction = 'sun' | 'moon'
@@ -78,6 +79,7 @@ function ExperienceGain({ xp }: { xp: number }) {
 }
 
 export function GameView({ game, pending, onAction }: { game: GameState; pending: boolean; onAction: (action: GameAction) => void }) {
+  const [strike, setStrike] = useState(0)
   const [targetId, setTargetId] = useState('')
   const [confirmingId, setConfirmingId] = useState('')
   const { act, player, players, factions, voting, boss, champions, ready, legends, finished } = game
@@ -95,13 +97,17 @@ export function GameView({ game, pending, onAction }: { game: GameState; pending
         <span key={act} className="battle-illustration" aria-hidden="true" />
         <p className="game-act" role="status"><span key={act}>{actNames[act]}</span></p>
         <h2 id="game-title">{finished && act === 'eclipse' ? 'The world is saved' : sceneTitles[act]}</h2>
+        {act !== 'lobby' && <BattlefieldMap game={game} strike={strike} />}
       </header>
 
       {act === 'lobby' && <p className="muted">{player?.status === 'waitlisted' ? 'You’ll join your faction if a spot opens before Act I.' : 'The host will start Act I.'}</p>}
 
       {act === 'rivalry' && <>
         <p className="muted">{rivalryEnded ? 'The battle is over. Wait for your host to open Act II.' : canPlay ? 'Attack to earn XP and damage the opposing faction.' : 'Watch the factions battle for control.'}</p>
-        {canPlay && !rivalryEnded && <button className="primary game-action" disabled={pending} onClick={() => onAction({ type: 'attack' })}>{pending ? 'Attacking…' : 'Attack'}</button>}
+        {canPlay && !rivalryEnded && <button className="primary game-action strike-command" disabled={pending} aria-label={pending ? 'Attacking…' : 'Attack'} onClick={() => {
+          setStrike(count => count + 1)
+          onAction({ type: 'attack' })
+        }}>{pending ? 'Attacking…' : player?.faction === 'moon' ? 'Attack · Crescent slash' : 'Attack · Solar cleave'}</button>}
         {canPlay && player && <ExperienceGain key={player.id} xp={player.xp} />}
       </>}
 
