@@ -1,6 +1,6 @@
 # Device War Event Server contract
 
-The application is a static Vite SPA. `/` accepts a join code, `/?join=ABC123` opens a public lobby, and `/admin` opens the admin interface. Both the public lobby and the admin event view display a QR encoding the absolute public lobby URL. Viewing the QR requires no registration. The frontend reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` at build time. These are the only Supabase values the browser needs.
+The application is a static Vite SPA. The public landing page at `/` links to `/?join`, which lists open events and accepts a join code. `/?join=ABC123` opens a public lobby, and `/admin` opens the admin interface. Both the public lobby and the admin event view display a QR encoding the absolute public lobby URL. Viewing the QR requires no registration. The frontend reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` at build time. These are the only Supabase values the browser needs.
 
 ## Supabase Auth and authorization
 

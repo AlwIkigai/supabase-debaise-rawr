@@ -16,9 +16,8 @@ function Landing() {
       <h1 id="war-title">DEVICE WAR</h1>
       <p className="war-match"><span>Apple</span> vs <span>Android</span></p>
       <p className="war-tagline">Some people just want to watch the world burn.</p>
-      <a className="primary war-cta" href="#join">Join the War <span aria-hidden="true">↗</span></a>
+      <a className="primary war-cta" href="/?join">Join the War <span aria-hidden="true">↗</span></a>
     </section>
-    {supabase ? <JoinForm /> : <Unavailable id="join" />}
   </>
 }
 
@@ -46,6 +45,7 @@ function App() {
       <main className={isAdmin ? 'main main--admin' : 'main'}>
         {isAdmin ? (supabase ? <Admin /> : <Unavailable />)
           : joinCodePattern.test(code) ? (supabase ? <Lobby key={code} code={code} /> : <Unavailable />)
+          : params.has('join') || location.hash === '#join' ? (supabase ? <JoinForm /> : <Unavailable />)
           : <Landing />}
       </main>
     </div>

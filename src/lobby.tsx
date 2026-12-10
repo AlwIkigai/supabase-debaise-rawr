@@ -17,6 +17,8 @@ export function Feedback({ children }: { children: string }) {
 }
 
 export function JoinForm() {
+  const { events, loading, error: listError } = useEvents()
+  const openEvents = events.filter((event) => event.status !== 'completed')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
 
@@ -34,7 +36,15 @@ export function JoinForm() {
     <section className="entry card" id="join" aria-labelledby="join-title">
       <div className="title-mark" aria-hidden="true"><i /><i /><i /></div>
       <h1 id="join-title">Join an event</h1>
-      <p className="muted">Enter the join code shared by your host.</p>
+      <p className="muted">Select your event or enter the code from your host.</p>
+      {loading ? <p role="status">Loading events…</p> : listError ? <Feedback>{listError}</Feedback>
+        : openEvents.length ? <ul className="event-list" aria-label="Open events">
+          {openEvents.map((event) => <li key={event.id}>
+            <a className="event-option" href={lobbyPath(event.join_code)}>
+              <span>{event.name}</span><Status status={event.status} />
+            </a>
+          </li>)}
+        </ul> : <p className="muted">No open events right now.</p>}
       <form onSubmit={submit} className="form">
         <label htmlFor="join-code">Join code</label>
         <input id="join-code" className="code-input" placeholder="ABC123" autoCapitalize="characters"
@@ -136,7 +146,7 @@ export function Lobby({ code }: { code: string }) {
       <h1>{error ? 'Lobby unavailable' : 'Event not found'}</h1>
       {error ? <><Feedback>{error}</Feedback><button className="secondary" onClick={() => void refresh()}>Try again</button></>
         : <p className="muted">Check the code with your host.</p>}
-      <a className="back-link" href="/">← Enter another code</a>
+      <a className="back-link" href="/?join">← Choose another event</a>
     </section>
   )
 
@@ -171,7 +181,7 @@ export function Lobby({ code }: { code: string }) {
           {joining ? 'Joining…' : 'Join event'} <span aria-hidden="true">↗</span>
         </button>
       ))}
-      <a className="back-link" href="/">← Enter another code</a>
+      <a className="back-link" href="/?join">← Choose another event</a>
     </section>
   )
 }
