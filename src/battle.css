@@ -1,0 +1,207 @@
+/* Both views show the current scene. The host keeps a shorter banner. */
+.shell .game[data-act] {
+  --scene-art: url('./assets/jrpg-rivalry.webp');
+  --scene-glow: #9c5435;
+}
+.shell--player .game[data-act] {
+  --battle-trim: #907a61;
+  --ink: #f1eadf;
+  gap: .8rem;
+  padding: clamp(.7rem, 2.7vw, 1.45rem);
+  color: var(--ink);
+  background: linear-gradient(150deg, #222a40, #131725 58%, #201a29);
+  border: 1px solid var(--battle-trim);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 3px #11131f, inset 0 0 0 4px #d7c59d29, 0 7px 20px #08091063;
+}
+
+.shell .game[data-act='cooperation'] {
+  --scene-art: url('./assets/jrpg-cooperation.webp');
+  --scene-glow: #7f303b;
+}
+.shell .game[data-act='sacrifice'] {
+  --scene-art: url('./assets/jrpg-sacrifice.webp');
+  --scene-glow: #674d89;
+}
+.shell .game[data-act='eclipse'] {
+  --scene-art: url('./assets/jrpg-eclipse.webp');
+  --scene-glow: #605183;
+}
+
+.shell .game .battle-heading {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  min-height: clamp(9.4rem, 36vw, 17rem);
+  padding: clamp(.65rem, 2.4vw, 1.25rem);
+  overflow: hidden;
+  border: 1px solid #b39a77;
+  border-radius: 1px;
+  background: radial-gradient(ellipse at 67% 36%, var(--scene-glow), #191a2d 67%);
+}
+
+.shell .game .battle-illustration {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(0deg, #0b101ef0, #10142228 48%, transparent 80%),
+    var(--scene-art) center 45% / cover no-repeat;
+}
+.shell .game .battle-heading::after {
+  position: absolute;
+  inset: 3px;
+  border: 1px solid #f3d2a326;
+  content: '';
+  pointer-events: none;
+}
+.shell .game .battle-heading .game-act {
+  padding: .33rem .55rem;
+  border: 1px solid #c2ab9180;
+  background: #121625eb;
+  color: #f4dfb7;
+  font-size: .67rem;
+  letter-spacing: .115em;
+  line-height: 1.15;
+}
+.shell .game .battle-heading h2 {
+  margin: 1.6rem 0 0;
+  color: #fff0da;
+  font: 700 clamp(1.55rem, 5.25vw, 3.3rem)/1.05 var(--display, var(--host-display));
+  text-shadow: 0 2px 6px #05070e;
+  text-wrap: balance;
+}
+.shell--host .game .battle-heading { min-height: 7.5rem; padding: .65rem .8rem; }
+.shell--host .game .battle-heading h2 { margin-top: .6rem; font-size: clamp(1.4rem, 2.5vw, 2rem); }
+.shell .game[data-finished] .battle-heading {
+  border-color: #ffd489;
+  box-shadow: 0 0 1.3rem #f3bb5c24;
+}
+
+.shell--player .game[data-act] > .muted {
+  max-width: 68ch;
+  color: #dfdce6;
+  line-height: 1.45;
+}
+.shell--player .game .game-action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 3.2rem;
+  padding-inline: 2.1rem;
+  font-size: 1.02rem;
+  letter-spacing: .04em;
+}
+.shell--player .game .game-action::before {
+  position: absolute;
+  left: 1rem;
+  width: .52rem;
+  height: .52rem;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  content: '';
+}
+.shell--player .game .game-action:disabled::before { opacity: .4; }
+.shell--player .game .battle-reward {
+  margin: -.4rem 0 0;
+  color: #ffe5a5;
+  text-align: center;
+  font: 750 .82rem/1.3 system-ui, sans-serif;
+}
+.shell--player .game .battle-reward:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.shell--player .game .battle-reward span { display: inline-block; }
+
+.shell--player .game .game-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .3rem .7rem;
+  padding: .55rem .7rem;
+  background: #131725;
+  border: 1px solid #657087;
+  border-left: 3px solid var(--phase);
+  color: #e7e4ed;
+  font-size: .8rem;
+}
+.shell--player .game[data-faction='sun'] .game-identity { border-left-color: #e9b65b; }
+.shell--player .game[data-faction='moon'] .game-identity { border-left-color: #c8acff; }
+.shell--player .game[data-player-status='ghost'] .game-identity { background: #2b2541; border-left-color: #d9c4ff; }
+.shell--player .game .battle-stats { font-variant-numeric: tabular-nums; }
+.shell--player .game .faction-grid { align-items: stretch; }
+.shell--player .game .faction-card {
+  align-content: start;
+  gap: .35rem;
+  border-radius: 2px;
+  padding: clamp(.5rem, 1.8vw, .85rem);
+}
+.shell .game .faction-card strong {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 2.2em;
+}
+.shell .game :is(.faction-card--sun, .game-champions [data-faction='sun']) { --portrait: url('./assets/jrpg-sun.webp'); }
+.shell .game :is(.faction-card--moon, .game-champions [data-faction='moon']) { --portrait: url('./assets/jrpg-moon.webp'); }
+.shell .game .faction-card .faction-sigil {
+  display: grid;
+  align-content: end;
+  justify-content: end;
+  flex: none;
+  width: clamp(30px, 7vw, 36px);
+  height: clamp(30px, 7vw, 36px);
+  margin: 0;
+  padding: 0 1px 1px 0;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  color: inherit;
+  background: linear-gradient(145deg, transparent 64%, #0d1124c9 65%), var(--portrait) center / cover no-repeat;
+  font: .64rem/1 'Segoe UI Symbol', sans-serif;
+  text-shadow: 0 1px 2px #0d1124;
+}
+.shell--player .game .faction-card progress {
+  height: .43rem;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px #ffffff20;
+}
+.shell--player .game .faction-card .game-value {
+  color: inherit;
+  font-size: .78rem;
+  font-weight: 700;
+}
+.shell--player .game .game-meter { gap: .4rem; }
+.shell--player .game .game-meter progress { height: .55rem; }
+.shell--player .game .form { margin-top: 0; }
+.shell .game .game-champions > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  column-gap: .55rem;
+  border-inline-start-width: 3px;
+}
+.shell .game .game-champions > li::before {
+  grid-row: span 2;
+  align-self: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background: var(--portrait) center / cover no-repeat;
+  content: '';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shell--player .game .battle-illustration { animation: battle-arrive .48s ease-out both; }
+  .shell--player .game .battle-reward span { animation: battle-earned .55s ease-out; }
+}
+@keyframes battle-arrive {
+  from { opacity: .2; transform: scale(1.025); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes battle-earned {
+  from { opacity: .4; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}

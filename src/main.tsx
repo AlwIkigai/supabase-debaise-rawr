@@ -5,6 +5,9 @@ import { joinCodePattern, normalizeCode, supabase } from './event-api'
 import { JoinForm, Lobby } from './lobby'
 import './styles.css'
 import './war.css'
+import './host.css'
+import titleScene from './assets/jrpg-home.webp'
+import phoneScene from './assets/jrpg-phone.webp'
 
 if (location.pathname === '/' && new URLSearchParams(location.search).get('admin') === '1') {
   history.replaceState(null, '', `/admin${location.hash}`)
@@ -14,12 +17,15 @@ if (location.pathname === '/' && new URLSearchParams(location.search).get('admin
 function Landing() {
   return (
     <section className="war-hero" aria-labelledby="war-title">
+      <picture className="war-backdrop" aria-hidden="true">
+        <source media="(max-width: 679px)" srcSet={phoneScene} />
+        <img src={titleScene} alt="" fetchPriority="high" width="1600" height="900" />
+      </picture>
       <div className="war-hero-content">
-        <div className="war-crest" aria-hidden="true"><span>✦</span></div>
-        <h1 id="war-title">DEVICE WAR</h1>
         <p className="war-match"><span className="war-moon">Apple</span> vs <span className="war-sun">Android</span></p>
+        <h1 id="war-title">DEVICE WAR</h1>
         <p className="war-tagline">Some people just want to watch the world burn.</p>
-        <a className="primary war-cta" href="/?join">Join the War <span aria-hidden="true">⟶</span></a>
+        <a className="primary war-cta" href="/?join"><span aria-hidden="true">✦</span>Join the War<span aria-hidden="true">›</span></a>
       </div>
       <div className="war-orders">
         <div className="war-order war-sun">
@@ -47,7 +53,7 @@ function App() {
   const isLanding = !isAdmin && !isJoin
 
   return (
-    <div className={`shell${isAdmin ? '' : ' shell--player'}${isLanding ? ' shell--landing' : ''}`}>
+    <div className={`shell ${isAdmin ? 'shell--host' : 'shell--player'}${isLanding ? ' shell--landing' : ''}`}>
       <header className="site-header">
         <a className="brand" href="/">
           <span className="brand-mark" aria-hidden="true">DW</span>

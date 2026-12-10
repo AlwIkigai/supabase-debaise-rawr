@@ -5,6 +5,7 @@ import { detectDeviceOS, DeviceConsent, GameView, type DeviceOS, type GameAction
 import { LobbyQr } from './lobby-qr'
 import { useEvents } from './use-events'
 import { useGame } from './use-game'
+import './entry.css'
 
 const statusText = { lobby: 'Lobby', active: 'Active', completed: 'Completed' }
 
@@ -33,22 +34,25 @@ export function JoinForm() {
   }
 
   return (
-    <section className="entry card" id="join" aria-labelledby="join-title">
-      <div className="war-crest war-crest--small" aria-hidden="true"><span>✦</span></div>
-      <h1 id="join-title">Join an event</h1>
-      <p className="muted">Select your event or enter the code from your host.</p>
+    <section className="entry card quest-menu" id="join" aria-labelledby="join-title">
+      <header className="quest-menu-heading">
+        <h1 id="join-title">Join an event</h1>
+        <p>Select your event or enter the code from your host.</p>
+      </header>
       {loading ? <p role="status">Loading events…</p> : listError ? <Feedback>{listError}</Feedback>
         : openEvents.length ? <ul className="event-list" aria-label="Open events">
           {openEvents.map((event) => <li key={event.id}>
             <a className="event-option" href={lobbyPath(event.join_code)}>
-              <span>{event.name}</span><Status status={event.status} />
+              <span className="quest-pennant" aria-hidden="true">✦</span>
+              <span className="quest-event-name">{event.name}<small>{event.participant_count.toLocaleString()} registered</small></span>
+              <Status status={event.status} />
             </a>
           </li>)}
         </ul> : <p className="muted">No open events right now.</p>}
       <form onSubmit={submit} className="form">
         <label htmlFor="join-code">Join code</label>
         <input id="join-code" className="code-input" placeholder="ABC123" autoCapitalize="characters"
-          autoComplete="off" spellCheck={false} maxLength={6} required aria-describedby={error ? 'join-error' : undefined}
+          autoComplete="off" spellCheck={false} maxLength={6} required aria-invalid={Boolean(error)} aria-describedby={error ? 'join-error' : undefined}
           value={code} onChange={(event) => { setCode(event.target.value.toUpperCase()); setError('') }} />
         {error && <p id="join-error" className="feedback" role="alert">{error}</p>}
         <button className="primary" type="submit">Open lobby <span aria-hidden="true">↗</span></button>
@@ -155,32 +159,35 @@ export function Lobby({ code }: { code: string }) {
     active: 'The event is underway.',
     completed: 'This event has ended.',
   }[event.status]
+  const inBattle = Boolean(gameView?.player && gameView.act !== 'lobby')
 
   return (
-    <section className="card entry lobby" data-game-active={gameView && gameView.act !== 'lobby' ? true : undefined} aria-labelledby="lobby-title">
-      <div className="lobby-top"><Status status={event.status} /><span className="join-tag">{event.join_code}</span></div>
-      <div className="lobby-intro">
-        <div><h1 id="lobby-title">{event.name}</h1><p className="muted">{statusMessage}</p></div>
-        <figure className="lobby-qr">
-          <LobbyQr event={event} size={384} />
-          <figcaption>Scan to open this lobby</figcaption>
-        </figure>
+    <section className="card entry lobby quest-lobby" data-in-battle={inBattle || undefined} aria-labelledby="lobby-title">
+      <header className="lobby-heading">
+        <div className="lobby-labels"><Status status={event.status} /><span className="join-tag"><small>Code</small> {event.join_code}</span></div>
+        <h1 id="lobby-title">{event.name}</h1>
+        {!inBattle && <p className="muted">{statusMessage}</p>}
+        <div className="lobby-roll" role="status">
+          <span>{event.participant_count.toLocaleString()} registered</span>
+          <span className="lobby-connection" data-live={live || undefined}>{live ? 'Live' : 'Connecting to live updates…'}</span>
+        </div>
+      </header>
+      <div className="lobby-play">
+        <Feedback>{joinError || error || game.error}</Feedback>
+        {game.error && <button className="secondary" onClick={() => void game.refresh()}>Retry game connection</button>}
+        {gameView && gameSummary && game.snapshot ? <>
+          {!game.snapshot.me && gameSummary.phase !== 'finished' && <DeviceConsent busy={joining} onJoin={(device, consented) => void joinWar(device, consented)} />}
+          <GameView game={gameView} pending={acting} onAction={(action) => void play(action)} />
+        </> : game.snapshot && (joined ? <p className="joined" role="status">✓ You’re registered</p> : event.status !== 'completed' && (
+          <button className="primary full-width" type="button" disabled={joining} onClick={() => void join()}>
+            {joining ? 'Joining…' : 'Join event'} <span aria-hidden="true">↗</span>
+          </button>
+        ))}
       </div>
-      <div className="count-block" role="status">
-        <strong>{event.participant_count.toLocaleString()}</strong>
-        <div><span>{event.participant_count === 1 ? 'Registered participant' : 'Registered participants'}</span>
-          <small>{live ? 'Live' : 'Connecting to live updates…'}</small></div>
-      </div>
-      <Feedback>{joinError || error || game.error}</Feedback>
-      {game.error && <button className="secondary" onClick={() => void game.refresh()}>Retry game connection</button>}
-      {gameView && gameSummary && game.snapshot ? <>
-        {!game.snapshot.me && gameSummary.phase !== 'finished' && <DeviceConsent busy={joining} onJoin={(device, consented) => void joinWar(device, consented)} />}
-        <GameView game={gameView} pending={acting} onAction={(action) => void play(action)} />
-      </> : game.snapshot && (joined ? <p className="joined" role="status">✓ You’re registered</p> : event.status !== 'completed' && (
-        <button className="primary full-width" type="button" disabled={joining} onClick={() => void join()}>
-          {joining ? 'Joining…' : 'Join event'} <span aria-hidden="true">↗</span>
-        </button>
-      ))}
+      <figure className="lobby-qr">
+        <LobbyQr event={event} size={384} />
+        <figcaption>Scan to open this lobby</figcaption>
+      </figure>
       <a className="back-link" href="/?join">← Choose another event</a>
     </section>
   )

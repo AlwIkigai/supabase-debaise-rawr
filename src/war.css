@@ -1,15 +1,15 @@
 .shell--player {
-  --canvas: #0e0b10;
-  --card: #18121b;
-  --field: #100d16;
-  --line: #47374c;
+  --canvas: #0b1020;
+  --card: #1a2036;
+  --field: #11182b;
+  --line: #49445e;
   --muted: #c3b8c6;
   --orange: #f4c075;
   --green: #b8e3a8;
   --radius: 6px;
   --sun: #ffca7d;
   --moon: #e4d6fc;
-  --display: Georgia, 'Times New Roman', serif;
+  --display: 'Spectral', Cambria, Georgia, serif;
   background: radial-gradient(ellipse at 50% 0%, #271930, transparent 60vh), var(--canvas);
 }
 
@@ -36,96 +36,72 @@
 .shell--player .main { padding-top: clamp(20px, 5vw, 56px); }
 .shell--player :is(h1, h2) { font-family: var(--display); letter-spacing: -.025em; }
 
-.shell--landing .main {
-  width: min(1360px, 100% - 24px);
-  padding: clamp(12px, 2.5vw, 28px) 0 24px;
-}
+
+.shell--landing { background: #0a0e1c; }
+.shell--landing .site-header { width: min(1450px, 100% - 40px); }
+.shell--landing .main { width: min(1640px, 100%); padding: 0; }
 
 .shell--landing .war-hero {
   position: relative;
   isolation: isolate;
-  display: grid;
-  grid-template-rows: 1fr auto;
-  justify-items: stretch;
-  gap: clamp(14px, 3vw, 32px);
-  min-height: min(710px, calc(100svh - 122px));
-  margin: 0;
-  padding: clamp(72px, 12vw, 140px) clamp(8px, 4vw, 56px) clamp(10px, 3vw, 36px);
-  border: 1px solid #b89b7460;
-  background: var(--canvas);
-}
-
-.war-hero::after {
-  position: absolute;
-  z-index: -2;
-  inset: 0 0 auto;
-  aspect-ratio: 3 / 2;
-  background:
-    linear-gradient(180deg, transparent 53%, var(--canvas)),
-    url('./assets/war-battlefield.webp') center top / cover no-repeat,
-    linear-gradient(104deg, #492b28, #100d17 46%, #36254c);
-  content: '';
-  pointer-events: none;
-}
-
-.war-hero::before {
-  position: absolute;
-  z-index: -1;
-  inset: 5px;
-  border: 1px solid #e4c49a29;
-  content: '';
-  pointer-events: none;
-}
-
-.war-hero-content {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  justify-self: center;
-  gap: clamp(8px, 2vw, 18px);
-  min-width: 0;
-  max-width: 100%;
-  padding-inline: 4px;
-}
-
-.war-crest {
   display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: var(--orange);
-  font: 1.2rem/1 var(--display);
+  gap: clamp(20px, 4.2svh, 42px);
+  margin: 0;
+  min-height: min(880px, calc(100svh - 72px));
+  padding: clamp(190px, 35svh, 380px) clamp(15px, 5vw, 90px) clamp(18px, 3vw, 35px);
+  border-block: 1px solid #c19b695c;
+  background: linear-gradient(120deg, #653c28, #17172a 48%, #403456);
 }
-
-.war-crest::before, .war-crest::after {
-  width: clamp(22px, 6vw, 70px);
-  height: 1px;
-  background: linear-gradient(90deg, transparent, currentColor);
+.war-backdrop, .war-backdrop img, .war-hero::before, .war-hero::after { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.war-backdrop { z-index: -3; }
+.war-backdrop img { display: block; object-fit: cover; object-position: center 34%; }
+.war-hero::before {
   content: '';
+  z-index: -2;
+  background: linear-gradient(180deg, transparent 25%, #0c0d1a24 35%, #0c0d1abb 65%, #0a0e1cf5 100%);
 }
-
-.war-crest::after { transform: scaleX(-1); }
-
+.war-hero::after {
+  content: '';
+  z-index: -1;
+  background: radial-gradient(2px 2px at 17% 52%, #ffcd90, transparent),
+              radial-gradient(2px 2px at 28% 44%, #ecac7e, transparent),
+              radial-gradient(2px 2px at 72% 31%, #e5e9ff, transparent),
+              radial-gradient(2px 2px at 81% 48%, #f4dcff, transparent);
+  animation: title-sparks 3.6s ease-out both;
+}
+@keyframes title-sparks {
+  from { opacity: 0; transform: translateY(9px); }
+  32% { opacity: .95; }
+  to { opacity: .3; transform: translateY(0); }
+}
+.war-hero-content { display: grid; justify-items: center; gap: clamp(7px, 1.45svh, 14px); text-align: center; }
 .shell--landing .war-hero h1 {
-  color: #fff1d8;
-  font-size: clamp(2.45rem, 10.25vw, 7.6rem);
+  font-size: clamp(2.9rem, 11.8vw, 9.25rem);
   font-weight: 700;
-  line-height: .98;
-  letter-spacing: -.045em;
-  text-shadow: 0 2px #5b422f, 0 6px 25px #000, 0 0 30px #eb926236;
+  line-height: .92;
+  letter-spacing: -.055em;
+  white-space: nowrap;
+  color: #fff5db;
+  text-shadow: 0 2px 1px #6b4a3a, 0 4px 2px #22141b, 0 9px 24px #080915;
 }
-
-.shell--landing .war-match { color: var(--muted); font-size: clamp(.87rem, 3.4vw, 1.26rem); }
-.shell--landing .war-match span { color: inherit; }
-.shell--landing .war-match .war-moon { color: var(--moon); }
-.shell--landing .war-match .war-sun { color: var(--sun); }
+.shell--landing .war-match {
+  display: flex; align-items: center; gap: .7em;
+  color: #eddfd6; font: 700 clamp(.7rem, 1.3vw, .94rem)/1.3 system-ui, sans-serif;
+  text-transform: uppercase; letter-spacing: .18em; text-shadow: 0 1px 6px #090a12;
+}
+.shell--landing .war-match::before, .shell--landing .war-match::after {
+  content: ''; width: clamp(15px, 5vw, 64px); height: 1px; background: linear-gradient(90deg, transparent, #f9e1aa);
+}
+.shell--landing .war-match::after { transform: rotate(180deg); }
+.shell--landing .war-match .war-moon { color: #f3eaff; }
+.shell--landing .war-match .war-sun { color: #ffe4ad; }
 .shell--landing .war-tagline {
-  max-width: 26ch;
-  color: #eee4df;
-  font: italic clamp(1rem, 3vw, 1.25rem)/1.35 var(--display);
-  text-shadow: 0 2px 6px #000;
+  max-width: 36ch; margin: 2px auto; color: #f7e9dd;
+  font: italic clamp(1rem, 2.1vw, 1.45rem)/1.35 var(--display); text-shadow: 0 1px 5px #10101c;
 }
-
 .shell--player .primary {
   border: 1px solid #ffd18e;
   border-radius: 4px;
@@ -139,34 +115,35 @@
 .shell--player .primary:active:not(:disabled) { transform: translateY(1px); }
 .shell--player .primary:disabled { cursor: default; }
 .shell--player .secondary { border-color: #806a87; border-radius: 4px; }
+
 .shell--landing .war-cta {
-  justify-content: center;
-  min-height: 52px;
-  min-width: min(100%, 208px);
-  margin-top: 6px;
-  padding-inline: 18px;
-  text-transform: uppercase;
-  letter-spacing: .085em;
-  font-size: .88rem;
+  display: inline-flex; align-items: center; justify-content: space-between;
+  gap: 17px; min-height: 51px; padding: 10px 22px; margin-top: 8px;
+  color: #24182a; background: linear-gradient(178deg, #ffe5a9, #e5b46f);
+  border: 1px solid #ffebb8; border-radius: 2px 10px 2px 10px;
+  box-shadow: inset 0 0 0 3px #9469424d, 0 4px 20px #100d19a8;
+  font: 750 .88rem/1.2 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase;
 }
-
-.war-orders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 1060px); justify-self: center; gap: clamp(6px, 2vw, 20px); }
-.war-order {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 9px 5px;
-  background: linear-gradient(145deg, #17121de8, #0e0b10ef);
-  border: 1px solid currentColor;
-  font: 700 clamp(.78rem, 2.6vw, 1.2rem)/1.2 var(--display);
+.shell--landing .war-cta span { margin: 0; font-size: 1.2rem; line-height: 1; }
+.shell--landing .war-cta span:last-child { transition: transform .18s ease; }
+.shell--landing .war-cta:hover span:last-child { transform: translateX(3px); }
+.war-orders {
+  width: min(100%, 1260px); display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; padding: 12px 0 0; border-top: 1px solid #d7c8a73b;
 }
-
-.war-order small { display: block; margin-top: 4px; color: #d3c3d5; font: 600 .7rem/1.3 system-ui, sans-serif; }
-.war-order.war-sun { color: var(--sun); border-color: #926337; }
-.war-order.war-moon { color: var(--moon); border-color: #796298; }
-.war-sigil { font: 1.45rem/1 'Segoe UI Symbol', system-ui, sans-serif; }
-
+.war-order { display: flex; align-items: center; gap: clamp(6px, 1vw, 13px); text-align: start; }
+.war-order:last-child { flex-direction: row-reverse; text-align: end; }
+.war-order.war-sun { color: #ffd68c; }
+.war-order.war-moon { color: #e0d7ff; }
+.war-order strong { font: 600 clamp(.83rem, 1.65vw, 1.28rem)/1.1 var(--display); }
+.war-order small { display: block; margin-top: 3px; color: #ded6de; font: 600 .65rem/1.2 system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; }
+.war-sigil {
+  display: grid; place-items: center; flex: none; width: clamp(25px, 3.4vw, 46px); aspect-ratio: .82;
+  color: inherit; background: linear-gradient(155deg, #66472c, #332420);
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%);
+  font: clamp(1.05rem, 2.1vw, 1.9rem)/1 'Segoe UI Symbol', system-ui, sans-serif;
+}
+.war-moon .war-sigil { background: linear-gradient(155deg, #493b63, #262138); }
 .shell--player .entry {
   background:
     linear-gradient(90deg, #f6bc6a0c, transparent 12% 88%, #f6bc6a0c),
@@ -176,17 +153,12 @@
   padding: clamp(16px, 4.5vw, 40px);
 }
 
-.war-crest--small { justify-content: start; margin-bottom: 16px; }
-.war-crest--small::before, .war-crest--small::after { width: 20px; }
 .shell--player .event-option { background: var(--field); border-color: var(--line); text-decoration: none; }
 .shell--player .event-option:hover { border-color: #ac87a7; }
 .shell--player .event-option .status { flex-shrink: 0; }
 .shell--player .join-tag { padding: 5px 8px; border: 1px solid var(--line); border-radius: 3px; color: var(--orange); }
 .shell--player .lobby-qr img { border: 1px solid #e8d8c5; border-radius: 3px; }
 .shell--player .lobby-qr figcaption { text-align: center; }
-.shell--player .count-block { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; }
-.shell--player .count-block div { display: grid; gap: 4px; }
-.shell--player .count-block strong { font: 700 2.4rem/1 var(--display); }
 
 .shell--player :is(.game, .game-consent) {
   --phase: #f2c184;
@@ -220,15 +192,6 @@
 .shell--player .game-value { display: inline-block; animation: war-value .5s ease-out; font-variant-numeric: tabular-nums; }
 .shell--player .game-action { min-height: 52px; font-size: 1rem; }
 .shell--player .game-boss-health .game-meter-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
-.shell--player .game-boss {
-  display: grid;
-  align-items: end;
-  min-height: clamp(155px, 33vw, 240px);
-  padding: 14px;
-  border: 1px solid #8a5555;
-  background: linear-gradient(0deg, #130d16, #130d1633 62%), url('./assets/common-enemy.webp') center 44% / cover, #29161f;
-  animation: war-reveal .52s ease-out both;
-}
 .shell--player .game-boss-health { color: #ff9d8c; }
 .shell--player .game-confirmation { padding: 10px; border-left: 2px solid var(--phase); background: #ae8dc41c; }
 .shell--player .game-champions li { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 4px; }
@@ -249,26 +212,11 @@
 
 @media (min-width: 680px) {
   .shell--player .site-header { min-height: 72px; }
-  .shell--landing .war-hero {
-    background:
-      linear-gradient(0deg, #0e0b10 0%, #0e0b101a 40%),
-      radial-gradient(ellipse at center, #0e0b10a6, transparent 80%),
-      url('./assets/war-battlefield.webp') center 44% / cover no-repeat,
-      linear-gradient(104deg, #492b28, #100d17 46%, #36254c);
-    padding-top: clamp(52px, 8vw, 118px);
-  }
-  .war-order { flex-direction: row; text-align: left; gap: 12px; padding: 14px 18px; }
-  .war-order:last-child { flex-direction: row-reverse; text-align: right; }
-  .war-sigil { font-size: 2rem; }
-  .war-hero::after { content: none; }
   .shell--landing .war-tagline { max-width: none; }
+  .war-hero::before {
+    background: linear-gradient(180deg, transparent 12%, #10132612 28%, #0b0f204d 47%, #0b0f20d9 78%, #0a0e1cf5 100%);
+  }
   .shell--player .game-champions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-@media (max-width: 679px) {
-  .shell--player .lobby[data-game-active] .lobby-intro { display: grid; grid-template-columns: minmax(0, 1fr) min(31vw, 112px); align-items: start; gap: 12px; }
-  .shell--player .lobby[data-game-active] .lobby-qr { margin: 0; }
-  .shell--player .lobby[data-game-active] .lobby-qr figcaption { font-size: .75rem; }
 }
 
 @media (max-width: 400px) {
@@ -278,7 +226,28 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shell--player :is(.game-act span, .game-boss, .game-value) { animation: none; }
+  .shell--player :is(.game-act span, .game-value) { animation: none; }
   .shell--player .primary, .shell--player .game progress::-webkit-progress-value { transition: none; }
   .shell--player .primary:active:not(:disabled) { transform: none; }
+}
+
+@media (max-width: 679px) {
+  .shell--landing .war-hero { min-height: min(800px, calc(100svh - 62px)); }
+  .war-backdrop img { object-position: center 22%; }
+  .shell--landing .war-tagline { max-width: 29ch; text-wrap: balance; }
+}
+@media (max-width: 350px) {
+  .war-order { gap: 5px; }
+  .war-sigil { width: 20px; }
+  .war-order strong { font-size: .76rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .war-hero::after { animation: none; opacity: .25; }
+  .shell--landing .war-cta:hover span:last-child { transform: none; }
+}
+
+/* Empty, loading and recovery views use the same illustrated menu frame. */
+.shell--player .entry:not(.quest-menu, .quest-lobby), .shell--host .entry:not([aria-labelledby]) {
+  color: #fff2e0;
+  background: linear-gradient(100deg, #151629fa 20%, #151629cc), url('./assets/jrpg-home.webp') center 38% / cover;
 }

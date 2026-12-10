@@ -1,0 +1,174 @@
+.shell--player .entry.quest-menu {
+  --menu-edge: clamp(18px, 5vw, 34px);
+  overflow: hidden;
+  padding: 0 var(--menu-edge) var(--menu-edge);
+  border-color: #b59a69;
+  background: linear-gradient(135deg, #242036, #121020 80%);
+}
+
+.quest-menu-heading {
+  display: grid;
+  align-content: end;
+  gap: 8px;
+  min-height: clamp(150px, 34vw, 210px);
+  margin: 0 calc(0px - var(--menu-edge)) 14px;
+  padding: 30px var(--menu-edge) 18px;
+  color: #fff1d6;
+  border-bottom: 1px solid #b59a697a;
+  background:
+    linear-gradient(0deg, #181323 2%, #181323b3 46%, #18132325),
+    url('./assets/jrpg-rivalry.webp') center 35% / cover,
+    #33263b;
+}
+
+.quest-menu .quest-menu-heading p {
+  max-width: 36ch;
+  margin: 0;
+  line-height: 1.4;
+  color: #eee5dd;
+}
+
+.quest-menu .event-list { padding: 0; border: 0; }
+.quest-menu .event-list li + li { margin-top: 8px; }
+
+.shell--player .quest-menu .event-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 8px 10px;
+  border: 1px solid #766584;
+  border-left: 3px solid #e7c487;
+  border-radius: 2px;
+  background: linear-gradient(100deg, #3a2d40, #211c32 70%);
+}
+
+.shell--player .quest-menu .event-option:is(:hover, :focus-visible) {
+  border-color: #f4d195;
+  background: linear-gradient(100deg, #513b45, #2d243b 70%);
+}
+
+.quest-pennant {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 24px;
+  height: 32px;
+  padding-bottom: 4px;
+  background: linear-gradient(125deg, #e9bb73, #a8663d);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 79%, 0 100%);
+  color: #39202c;
+}
+
+.quest-event-name {
+  color: #fff2dc;
+  font: 700 1.1rem/1.2 var(--display);
+  overflow-wrap: anywhere;
+}
+
+.quest-event-name small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font: 500 .78rem/1.25 system-ui, sans-serif;
+}
+
+.quest-menu .form {
+  border-top: 1px solid #ae968c52;
+  padding-top: 16px;
+}
+
+.quest-menu .code-input { border-color: #8c7697; }
+.quest-menu .code-input[aria-invalid='true'] { border-color: #ff9f86; }
+
+.shell--player .entry.quest-lobby {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(84px, 26vw, 144px);
+  grid-template-areas: 'heading qr' 'play play' 'back back';
+  align-items: start;
+  gap: 16px 12px;
+}
+
+.shell--player .entry.quest-lobby:not([data-in-battle]) {
+  position: relative;
+  isolation: isolate;
+  background: #151121;
+}
+
+.quest-lobby:not([data-in-battle])::before {
+  position: absolute;
+  z-index: -1;
+  inset: 1px 1px auto;
+  height: min(230px, 75%);
+  border-radius: inherit;
+  pointer-events: none;
+  content: '';
+  background:
+    linear-gradient(0deg, #151121, transparent 80%),
+    linear-gradient(90deg, #151121db 20%, #1511214d),
+    url('./assets/jrpg-home.webp') center 38% / cover no-repeat,
+    #151121;
+}
+
+.quest-lobby .lobby-heading { grid-area: heading; min-width: 0; }
+.quest-lobby .lobby-heading h1 { margin: 10px 0 0; font-size: clamp(1.4rem, 5vw, 2.7rem); }
+.quest-lobby .lobby-heading .muted { margin-top: 8px; font-size: .93rem; }
+
+.quest-lobby .lobby-labels, .quest-lobby .lobby-roll {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+}
+
+.shell--player .quest-lobby .join-tag { padding: 4px 6px; font-size: .8rem; }
+.quest-lobby .join-tag small { font: 500 .68rem system-ui, sans-serif; color: var(--muted); }
+
+.quest-lobby .lobby-roll {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lobby-connection::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.lobby-connection[data-live] { color: var(--green); }
+.quest-lobby .lobby-play { grid-area: play; min-width: 0; }
+.quest-lobby .lobby-play > :first-child { margin-top: 0; }
+.quest-lobby .lobby-play > .feedback + button { margin-top: 8px; }
+.quest-lobby .back-link { grid-area: back; justify-self: start; margin: 0; }
+.shell--player .quest-lobby .lobby-qr { grid-area: qr; justify-self: center; width: 100%; margin: 0; }
+.shell--player .quest-lobby .lobby-qr img { width: 100%; max-width: 144px; }
+.shell--player .quest-lobby .lobby-qr figcaption { font-size: .76rem; }
+
+.shell--player .quest-lobby .game-consent {
+  border: 1px solid #a28aa7;
+  border-left: 4px solid #d4af76;
+  background: linear-gradient(115deg, #382c3e, #1c182c 65%);
+}
+
+@media (max-width: 799px) {
+  .shell--player .entry.quest-lobby[data-in-battle] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'heading' 'play' 'qr' 'back';
+  }
+
+  .quest-lobby[data-in-battle] .lobby-heading h1 { font-size: 1.4rem; }
+  .shell--player .quest-lobby[data-in-battle] .lobby-qr { width: fit-content; margin-top: 2px; }
+}
+
+@media (min-width: 800px) {
+  .shell--player .entry.quest-lobby { grid-template-columns: minmax(0, 1fr) min(34vw, 384px); }
+  .quest-lobby .lobby-heading { align-self: center; }
+  .shell--player .quest-lobby .lobby-qr img { max-width: 384px; }
+}

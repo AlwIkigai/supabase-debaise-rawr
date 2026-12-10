@@ -1,0 +1,161 @@
+.shell--host {
+  --canvas: #0d1123;
+  --card: #1a2138;
+  --field: #11182c;
+  --line: #524e70;
+  --muted: #c8c6dc;
+  --orange: #ffcf84;
+  --green: #b8e4ba;
+  --radius: 4px;
+  --host-ink: #fff4dd;
+  --host-frame: #97876d;
+  --host-display: 'Spectral', Cambria, Georgia, serif;
+  color: var(--host-ink);
+  background: radial-gradient(ellipse at 15% 0, #2c2949 0, transparent 38rem), var(--canvas);
+}
+
+.shell--host .site-header {
+  min-height: 64px;
+  border-color: var(--line);
+}
+
+.shell--host .brand-mark {
+  border: 1px solid #ceae78;
+  border-radius: 4px;
+  background: linear-gradient(145deg, #4b3c50, #161b30);
+  box-shadow: inset 0 0 0 2px #161a29;
+  color: var(--orange);
+  font-family: var(--host-display);
+}
+
+.shell--host .brand strong,
+.shell--host :is(h1, h2, h3) {
+  font-family: var(--host-display);
+  letter-spacing: -.02em;
+}
+
+.shell--host .site-header nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.shell--host .site-header nav a[aria-current] {
+  border-radius: 2px;
+  color: var(--orange);
+  box-shadow: inset 0 -2px var(--orange);
+}
+
+.shell--host .card {
+  border-color: var(--host-frame);
+  background: linear-gradient(140deg, #28304b, #1a2036 47%, #181d31);
+  box-shadow: inset 0 0 0 2px #101525, inset 0 0 0 3px #a4a1bd42, 0 10px 24px #07091866;
+}
+
+.shell--host .entry[aria-labelledby='admin-title'] {
+  padding: 0;
+}
+
+.shell--host #admin-title,
+.shell--host .dashboard > .section-heading {
+  padding: clamp(20px, 4vw, 36px);
+  border-bottom: 1px solid var(--host-frame);
+  background-color: #25223d;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.shell--host #admin-title {
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(145px, 25vw, 206px);
+  border-radius: 3px 3px 0 0;
+  background-image: linear-gradient(0deg, #10152afa, #10152a88 38%, #10152a11 90%), url('./assets/jrpg-home.webp');
+  background-position: center, center 46%;
+  font-size: clamp(2.1rem, 5vw, 3.2rem);
+  text-shadow: 0 2px 4px #080b1b;
+}
+
+.shell--host .entry .form {
+  margin: 0;
+  padding: clamp(18px, 4vw, 32px);
+}
+
+.shell--host .dashboard > .section-heading {
+  min-height: clamp(98px, 15vw, 144px);
+  border: 1px solid var(--host-frame);
+  border-radius: var(--radius);
+  background-image: linear-gradient(95deg, #13182bf0, #13182b80 50%, #13182b73), url('./assets/jrpg-home.webp');
+  background-position: center, center 46%;
+}
+
+.shell--host .dashboard > .section-heading h1 { text-shadow: 0 2px 5px #090c20; }
+.shell--host :is(.sidebar, .event-detail, .share-info) { min-width: 0; }
+.shell--host .section-heading,
+.shell--host .detail-heading { flex-wrap: wrap; }
+.shell--host .detail-heading h2 { color: var(--host-ink); }
+.shell--host .form label { color: var(--host-ink); }
+
+.shell--host input,
+.shell--host select {
+  border-color: #6e6b89;
+  border-radius: 3px;
+  background: var(--field);
+  font-size: 1rem;
+}
+
+.shell--host input::placeholder { color: #abaac0; }
+.shell--host :focus-visible { outline: 2px solid #ffdc91; outline-offset: 3px; }
+.shell--host :is(.primary, .secondary) { border-radius: 3px; }
+
+.shell--host .primary {
+  border-color: #ffe3a9;
+  color: #2d1b11;
+  background: linear-gradient(#ffdf9f, #e4ae64);
+  box-shadow: inset 0 0 0 2px #78582744;
+}
+
+.shell--host .primary:hover:enabled { background: #ffdf9f; }
+.shell--host .secondary { border-color: #877ea4; background: #222940; }
+.shell--host .secondary:hover:enabled { background: #363b59; }
+.shell--host .event-option { gap: 6px; border-radius: 2px; }
+.shell--host .event-option > span:first-child { min-width: 0; }
+.shell--host .event-option[aria-pressed='true'] {
+  border-color: #9b83b4;
+  background: linear-gradient(100deg, #443852, #27233e);
+  box-shadow: inset 3px 0 var(--orange);
+}
+
+.shell--host .status { border-radius: 2px; }
+.shell--host .event-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shell--host .event-metrics > div {
+  border: 1px solid var(--line);
+  border-top-color: #9282a8;
+  border-radius: 2px;
+  background: #10172b;
+}
+
+.shell--host .event-metrics strong { color: var(--orange); font-variant-numeric: tabular-nums; }
+
+.shell--host .game-admin {
+  padding: clamp(12px, 2.4vw, 19px);
+  border: 1px solid #86799b;
+  border-inline-start: 3px solid #d2b9ec;
+  border-radius: 2px;
+  background: linear-gradient(135deg, #332f4c, #22263e);
+}
+
+.shell--host .game-admin .section-heading h3 { font-size: 1.3rem; }
+.shell--host .game-act { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.shell--host .faction-card { border-radius: 2px; overflow-wrap: anywhere; }
+.shell--host .faction-card--sun { border-color: #96734a; background: linear-gradient(130deg, #3e3232, #241e2b); }
+.shell--host .faction-card--moon { border-color: #8176a9; background: linear-gradient(130deg, #36354e, #21223d); }
+.shell--host .share { align-items: center; }
+.shell--host .share img { max-width: 100%; height: auto; border-radius: 2px; image-rendering: pixelated; }
+
+@media (max-width: 400px) {
+  .shell--host .dashboard { gap: 12px; }
+  .shell--host .dashboard > .section-heading { padding-inline: 16px; }
+  .shell--host .event-metrics { gap: 6px; }
+  .shell--host .event-metrics > div { padding: 8px; }
+}
