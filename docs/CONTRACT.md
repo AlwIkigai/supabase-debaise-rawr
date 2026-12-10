@@ -57,3 +57,52 @@ All functions are in the `public` schema. Mutation RPCs return `SETOF public.eve
 
 - `supabase/migrations/20261210114820_device_war_event_server.sql` matches the Device War migration recorded in the hosted project. Use the hosted migration ledger to determine what is pending.
 - `supabase/tests/device_war_event_server.sql` runs as `postgres` and rolls back its fixtures. It covers authorization, public reads, join retries, team counts, lifecycle transitions, and publication membership.
+
+## Prong 2 gameplay interface
+
+**Deployment status** · Interface available for frontend development. Gameplay migration and RPCs are pending in the existing Supabase project. The Prong 1 migration is live.
+
+### Gameplay tables
+
+Types use PostgreSQL names. All tables below are in `public`. The database owns writes and maintains the aggregates.
+
+| Table | Columns |
+| --- | --- |
+| `game_state` | `event_id uuid` (PK), `phase text`, `team_capacity integer`, `sun_active integer`, `moon_active integer`, `sun_waiting integer`, `moon_waiting integer`, `sun_health integer`, `moon_health integer`, `sun_score integer`, `moon_score integer`, `boss_health integer`, `boss_max_health integer`, `vote_eligible integer`, `votes_accept integer`, `votes_refuse integer`, `cooperation_passed boolean`, `sun_champion_id uuid?`, `moon_champion_id uuid?`, `sun_finale_ready boolean`, `moon_finale_ready boolean`, `updated_at timestamptz` |
+| `game_players` | `id uuid` (game-scoped PK), `event_id uuid`, `faction text?`, `player_state text`, `queue_position integer?`, `xp integer`, `level integer`, `power integer`, `attack_count integer`, `joined_at timestamptz` |
+| `game_sacrifices` | `event_id uuid`, `donor_player_id uuid` (PK), `recipient_player_id uuid`, `power_transferred integer`, `sacrificed_at timestamptz` |
+
+`?` marks nullable fields. Factions are `sun` (Android) and `moon` (Apple). Player states are `active`, `waitlisted`, `spectator`, and `ghost`. Auth user IDs and individual votes stay private. Display projection can use player IDs for pseudonymous labels or avatars.
+
+### Gameplay RPCs
+
+Functions live in `public`. A mutation returning `SETOF` returns exactly one row on success, compatible with PostgREST `.single()`.
+
+| RPC | Return type | Permission and behavior |
+| --- | --- | --- |
+| `game_configure(p_event_id uuid, p_team_capacity integer)` | `SETOF game_state` | Admin. Enable gameplay for a lobby event or change the per-faction capacity from 1 to 100. Call after the existing `create_event`. |
+| `game_join(p_join_code text, p_device_os text, p_consented boolean)` | `SETOF game_players` | Anonymous Auth. Use `android`, `apple`, or `unsupported`. After explicit consent, send the detected OS. For declined consent send `unsupported` and `false`. The first join fixes faction and returns the player. Use this RPC instead of `join_event` for gameplay events. |
+| `game_me(p_event_id uuid)` | `SETOF game_players` | Anonymous Auth. Zero or one row for the current session. Use `.maybeSingle()` on reconnect. |
+| `game_my_vote(p_event_id uuid)` | `boolean` (nullable) | Anonymous Auth. Own vote, or null before voting. |
+| `game_advance(p_event_id uuid, p_expected_phase text, p_next_phase text)` | `SETOF game_state` | Admin. Accepts `lobby → rivalry`, `rivalry → cooperation`, or `cooperation → sacrifice`. Both factions must have an active player to start. Cooperation must pass before Act III. |
+| `game_attack(p_event_id uuid, p_attack_number integer)` | `SETOF game_players` | Active player in Rivalry. Send `attack_count + 1` and retry with the same number. One in-flight tap per client avoids out-of-order requests. |
+| `game_vote(p_event_id uuid, p_accept boolean)` | `SETOF game_state` | Active player in Cooperation. One current vote per player, editable until the vote passes. |
+| `game_sacrifice(p_event_id uuid, p_recipient_player_id uuid, p_confirmed boolean)` | `SETOF game_players` | Active player in Sacrifice. Show a confirmation before sending `true`. The returned row is the donor, now a ghost. Retry against the same recipient safely. |
+| `game_cast_finale(p_event_id uuid)` | `SETOF game_state` | One of the two champions in Eclipse. Each champion contributes once. Calls may be retried. |
+
+### Game rules and client behavior
+
+- Device detection is browser-provided and best effort. Request consent before reading browser device information. Unsupported devices and players who decline enter as spectators. Retain the separate anonymous participant session across refreshes.
+- Lobby seats are assigned in registration order within each faction and promoted automatically as demand or capacity changes. Each faction stays within the configured capacity, and active rosters differ by at most one. Nobody switches factions. Rosters freeze when Rivalry starts. New arrivals can watch from the waitlist or as spectators.
+- `phase` is `lobby → rivalry → cooperation → sacrifice → eclipse → finished`. Use `game_advance` for gameplay events. `events.status` remains the Prong 1 summary and changes to `active` at Rivalry and `completed` at the end of Eclipse.
+- In Rivalry, accepted taps gain XP and deal server-calculated damage normalized by the acting faction's size. Use `sun_health`, `moon_health`, `sun_score`, `moon_score`, and player `xp` and `level` to display combat state. Throttled taps return `55000`; keep the same next attack number when retrying.
+- Cooperation uses the active roster as the denominator, including players who have yet to vote. Display `votes_accept / vote_eligible`. A vote passes at 80% or more, with at least one acceptance from each faction. On pass, `cooperation_passed` becomes true and the boss health reaches zero.
+- Sacrifice transfers all current power to an active player of the opposite faction and appends one Hall of Legends row. Ghosts may watch. A faction's last active player cannot sacrifice. The game moves to Eclipse automatically when exactly one active player per faction remains. Read the two champion IDs from `game_state`.
+- In Eclipse both champions contribute with `game_cast_finale`. When both are ready, the combined attack defeats the boss and sets the phase to `finished`.
+- Existing error codes apply: `42501` permission, `P0002` missing resource, `22023` invalid input, `23514` wrong phase or state conflict.
+
+### Realtime and access
+
+- Fetch `game_state` by `event_id`. Listen for `INSERT` and `UPDATE` using Postgres Changes on `public.game_state` with `event_id=eq.<event-id>`. Summary reads work for `anon` and `authenticated`.
+- After joining or passing the admin check, fetch `game_players` and `game_sacrifices` by `event_id`. Listen for `INSERT` and `UPDATE` on `public.game_players` and `INSERT` on `public.game_sacrifices` with the same filter. RLS allows the designated admin and registered players or spectators for that event.
+- Fetch current rows after subscribing and after reconnection. Use the public browser key and the appropriate Supabase Auth session. Game tables grant clients reads where RLS allows them. The RPCs derive the actor from the session and validate membership, role, phase, and state.
