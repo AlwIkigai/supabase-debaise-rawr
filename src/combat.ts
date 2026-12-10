@@ -57,6 +57,7 @@ export function manaAt(combat: CombatState, now: number) {
 }
 
 const combatErrors: Record<string, string> = {
+  'You are downed. Wait for recovery or an ally.': 'You are downed. Wait for recovery or an ally.',
   'The command is out of sequence': 'Your fighter has updated. Choose the command again.',
   'Combat is closed for this player': 'Combat has ended for your fighter in this act.',
   'Finish your current cast first': 'Release your charged spell or let the chant expire.',
@@ -90,6 +91,7 @@ export function commandLock(game: GameState, command: CombatCommand, now: number
   const rivalry = game.act === 'rivalry'
   if (game.finished || (!rivalry && game.act !== 'cooperation')) return 'Combat is closed'
   if (rivalry && game.factions.some(f => f.health <= 0)) return 'The rivalry has ended'
+  if (!rivalry && player.raid?.hp === 0) return 'Downed · wait for recovery or revival'
   if (!rivalry && game.voting.passed) return 'The alliance has prevailed'
   const casting = activeCast(game, now)
   if (casting) return 'Finish casting ' + skills[casting].label
