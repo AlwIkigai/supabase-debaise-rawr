@@ -60,7 +60,7 @@ All functions are in the `public` schema. Mutation RPCs return `SETOF public.eve
 
 ## Prong 2 gameplay interface
 
-**Deployment status** · Interface available for frontend development. Gameplay migration and RPCs are pending in the existing Supabase project. The Prong 1 migration is live.
+**Deployment status** · Live on the existing Supabase project. The hosted migration ledger records `supabase/migrations/20261210121647_device_war_gameplay.sql` and `supabase/migrations/20261210121909_device_war_eclipse_power.sql`. The Prong 1 migration remains live. `supabase/tests/device_war_gameplay.sql` tests the full gameplay flow with rollback-only fixtures.
 
 ### Gameplay tables
 
@@ -98,7 +98,7 @@ Functions live in `public`. A mutation returning `SETOF` returns exactly one row
 - In Rivalry, accepted taps gain XP and deal server-calculated damage normalized by the acting faction's size. Use `sun_health`, `moon_health`, `sun_score`, `moon_score`, and player `xp` and `level` to display combat state. Throttled taps return `55000`; keep the same next attack number when retrying.
 - Cooperation uses the active roster as the denominator, including players who have yet to vote. Display `votes_accept / vote_eligible`. A vote passes at 80% or more, with at least one acceptance from each faction. On pass, `cooperation_passed` becomes true and the boss health reaches zero.
 - Sacrifice transfers all current power to an active player of the opposite faction and appends one Hall of Legends row. Ghosts may watch. A faction's last active player cannot sacrifice. The game moves to Eclipse automatically when exactly one active player per faction remains. Read the two champion IDs from `game_state`.
-- In Eclipse both champions contribute with `game_cast_finale`. When both are ready, the combined attack defeats the boss and sets the phase to `finished`.
+- In Eclipse both champions contribute with `game_cast_finale`. The first hit removes its share of the boss health based on the two champions' accumulated power. The second hit defeats the boss and sets the phase to `finished`.
 - Existing error codes apply: `42501` permission, `P0002` missing resource, `22023` invalid input, `23514` wrong phase or state conflict.
 
 ### Realtime and access
