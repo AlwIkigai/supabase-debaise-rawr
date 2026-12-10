@@ -1,0 +1,147 @@
+import { useState } from 'react'
+
+export type Faction = 'sun' | 'moon'
+export type DeviceOS = 'android' | 'apple' | 'unsupported'
+export type Act = 'lobby' | 'rivalry' | 'cooperation' | 'sacrifice' | 'eclipse'
+export type PlayerStatus = 'active' | 'waitlisted' | 'spectator' | 'ghost'
+
+export interface Player {
+  id: string
+  name: string
+  faction: Faction | null
+  status: PlayerStatus
+  level: number
+  xp: number
+  power: number
+  queuePosition: number | null
+}
+
+export interface GameState {
+  act: Act
+  player: Player | null
+  players: Player[]
+  factions: { faction: Faction; health: number; score: number; players: number }[]
+  voting: { accepted: number; eligible: number; vote: boolean | null; passed: boolean }
+  boss: { health: number; maxHealth: number }
+  champions: Player[]
+  ready: Record<Faction, boolean>
+  legends: Player[]
+  finished: boolean
+}
+
+export type GameAction = { type: 'attack' | 'finale' } | { type: 'vote'; accept: boolean } | { type: 'sacrifice'; target: string }
+
+const factionNames = { sun: 'Order of the Sun', moon: 'Order of the Moon' }
+const initialFactionHealth = 1000
+export const actNames = { lobby: 'Lobby', rivalry: 'Act I · Rivalry', cooperation: 'Act II · Cooperation', sacrifice: 'Act III · Sacrifice', eclipse: 'Eclipse' }
+
+export function detectDeviceOS(): DeviceOS {
+  const browser = navigator as Navigator & { userAgentData?: { platform?: string } }
+  const platform = `${browser.userAgentData?.platform ?? ''} ${navigator.userAgent}`
+  if (/android/i.test(platform)) return 'android'
+  if (/iphone|ipad|ipod|macintosh|mac os x|macos/i.test(platform)) return 'apple'
+  return 'unsupported'
+}
+
+export function DeviceConsent({ busy, onJoin }: { busy: boolean; onJoin: (device: DeviceOS, consented: boolean) => void }) {
+  return (
+    <section className="game-consent" aria-labelledby="device-consent-title">
+      <h2 id="device-consent-title">Choose how to join</h2>
+      <p className="muted">Allow this browser to check whether you’re using Android or Apple for faction assignment. Only the device category is sent.</p>
+      <div className="game-buttons">
+        <button className="primary" disabled={busy} onClick={() => onJoin(detectDeviceOS(), true)}>{busy ? 'Joining…' : 'Allow and join'}</button>
+        <button className="secondary" disabled={busy} onClick={() => onJoin('unsupported', false)}>Watch only</button>
+      </div>
+    </section>
+  )
+}
+
+export function GameView({ game, pending, onAction }: { game: GameState; pending: boolean; onAction: (action: GameAction) => void }) {
+  const [targetId, setTargetId] = useState('')
+  const [confirmingId, setConfirmingId] = useState('')
+  const { act, player, players, factions, voting, boss, champions, ready, legends, finished } = game
+  const canPlay = player?.status === 'active'
+  const targets = players.filter((other) => other.status === 'active' && other.faction && other.faction !== player?.faction)
+  const selectedTarget = targets.find((target) => target.id === targetId)
+  const factionRemaining = players.filter((other) => other.status === 'active' && other.faction === player?.faction).length
+  const confirming = selectedTarget && confirmingId === selectedTarget.id
+  const acceptance = voting.eligible ? Math.floor(100 * voting.accepted / voting.eligible) : 0
+  const rivalryEnded = factions.some((faction) => faction.health === 0)
+
+  return (
+    <section className="game" aria-labelledby="game-title">
+      <p className="game-act">{actNames[act]}</p>
+      {player && <p className="game-identity" role="status">
+        {player.faction ? factionNames[player.faction] : 'Spectator'}
+        {player.status === 'active' && ` · Level ${player.level} · ${player.xp} XP · ${player.power} Power`}
+        {player.status === 'ghost' && ' · Ghost spectator'}
+        {player.status === 'waitlisted' && ` · Waitlisted${player.queuePosition ? ` · Position ${player.queuePosition}` : ''}`}
+      </p>}
+      <div className="faction-grid" aria-label="Faction standings">
+        {factions.map((faction) => <div className={`faction-card faction-card--${faction.faction}`} key={faction.faction}>
+          <strong>{factionNames[faction.faction]}</strong>
+          <span>{faction.players} playing · {faction.score} points</span>
+          {act === 'rivalry' && <><progress aria-label={`${factionNames[faction.faction]} health`} max={initialFactionHealth} value={faction.health} /><span>{faction.health} HP</span></>}
+        </div>)}
+      </div>
+
+      {act === 'lobby' && <><h2 id="game-title">Gather your forces</h2><p className="muted">{player?.status === 'waitlisted' ? 'You’ll join your faction if a spot opens before Act I.' : 'The host will start Act I.'}</p></>}
+
+      {act === 'rivalry' && <>
+        <h2 id="game-title">The Device War</h2>
+        <p className="muted">{rivalryEnded ? 'The battle is over. Wait for your host to open Act II.' : canPlay ? 'Attack to earn XP and damage the opposing faction.' : 'Watch the factions battle for control.'}</p>
+        {canPlay && !rivalryEnded && <button className="primary game-action" disabled={pending} onClick={() => onAction({ type: 'attack' })}>Attack</button>}
+        {players.some((other) => other.xp > 0) && <ol className="game-roster" aria-label="XP leaderboard">
+          {players.filter((other) => other.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 5).map((other) =>
+            <li key={other.id}><span>{other.name}</span><strong>{other.xp} XP</strong></li>)}
+        </ol>}
+      </>}
+
+      {act === 'cooperation' && <>
+        <h2 id="game-title">The Common Enemy</h2>
+        <p className="muted">The Sun can strike and the Moon can shield. At least 80% of active players must accept, with both factions represented.</p>
+        <div className="game-meter" role="status"><strong>{acceptance}% accepted</strong><progress aria-label="Cooperation acceptance" max={100} value={acceptance} /><span>{voting.accepted} of {voting.eligible} active players{voting.passed ? ' · Common enemy defeated' : ''}</span></div>
+        {boss.maxHealth > 0 && <progress aria-label="Common enemy health" max={boss.maxHealth} value={boss.health} />}
+        {canPlay && !voting.passed && <div className="game-buttons">
+          <button className="primary" disabled={pending || voting.vote === true} onClick={() => onAction({ type: 'vote', accept: true })}>{voting.vote === true ? 'Accepted' : 'Accept'}</button>
+          <button className="secondary" disabled={pending || voting.vote === false} onClick={() => onAction({ type: 'vote', accept: false })}>{voting.vote === false ? 'Refused' : 'Refuse'}</button>
+        </div>}
+      </>}
+
+      {act === 'sacrifice' && <>
+        <h2 id="game-title">The Ultimate Sacrifice</h2>
+        <p className="muted">Transfer your power to an active player of the other faction. You’ll watch the rest as a ghost.</p>
+        {boss.maxHealth > 0 && <progress aria-label="Final boss health" max={boss.maxHealth} value={boss.health} />}
+        {canPlay && (factionRemaining <= 1 ? <p className="joined">You are your faction’s last survivor.</p> : <div className="form">
+          <label htmlFor="sacrifice-target">Pass your power to</label>
+          <select id="sacrifice-target" value={selectedTarget?.id ?? ''} disabled={pending} onChange={(event) => { setTargetId(event.target.value); setConfirmingId('') }}>
+            <option value="">Select an opposing player</option>
+            {targets.map((target) => <option value={target.id} key={target.id}>{target.name} · Level {target.level}</option>)}
+          </select>
+          {confirming && <p className="muted">Give all your power to {selectedTarget.name} and become a ghost?</p>}
+          <div className="game-buttons">
+            <button className="primary" disabled={!selectedTarget || pending} onClick={() => {
+              if (!selectedTarget) return
+              if (confirming) onAction({ type: 'sacrifice', target: selectedTarget.id })
+              else setConfirmingId(selectedTarget.id)
+            }}>{confirming ? 'Confirm sacrifice' : 'Sacrifice'}</button>
+            {confirming && <button className="secondary" disabled={pending} onClick={() => setConfirmingId('')}>Cancel</button>}
+          </div>
+        </div>)}
+      </>}
+
+      {act === 'eclipse' && <>
+        <h2 id="game-title">{finished ? 'The world is saved' : 'Eclipse'}</h2>
+        <ul className="game-roster" aria-label="Champions">{champions.map((champion) => <li key={champion.id}>
+          <span>{champion.faction === 'sun' ? 'The Last Sun' : 'The Last Moon'} · {champion.name}</span><strong>{champion.power} power{champion.faction && ready[champion.faction] ? ' · Ready' : ''}</strong>
+        </li>)}</ul>
+        {!finished && player?.faction && champions.some((champion) => champion.id === player.id) && <button className="primary game-action" disabled={pending || ready[player.faction]} onClick={() => onAction({ type: 'finale' })}>{ready[player.faction] ? 'Waiting for the other champion' : 'Unleash final attack'}</button>}
+      </>}
+
+      {legends.length > 0 && <section className="game-legends" aria-labelledby="legends-title">
+        <h3 id="legends-title">Hall of Legends</h3>
+        <ul className="game-roster">{legends.map((legend) => <li key={legend.id}><span>{legend.name}</span><span>{legend.faction ? factionNames[legend.faction] : 'Spectator'}</span></li>)}</ul>
+      </section>}
+    </section>
+  )
+}

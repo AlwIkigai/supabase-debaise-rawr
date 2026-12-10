@@ -1,35 +1,38 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import type { Session } from '@supabase/supabase-js'
 import { checkAdmin, createEvent, eventError, getClient, lobbyPath, transitionEvent, type EventRow } from './event-api'
+import { advanceGame, configureGame, toGameView } from './game-api'
+import { GameHost } from './game-host'
+import { GameView, type Act } from './game-view'
 import { Feedback, Status } from './lobby'
 import { useEvents } from './use-events'
+import { useGame } from './use-game'
 
 export function Admin() {
-  const [session, setSession] = useState<Session | null | undefined>(undefined)
-  const [authorization, setAuthorization] = useState<{ session: Session; allowed: boolean; error: string }>()
+  const [accessToken, setAccessToken] = useState<string | null | undefined>(undefined)
+  const [authorization, setAuthorization] = useState<{ token: string; allowed: boolean; error: string }>()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [signingIn, setSigningIn] = useState(false)
   const [authError, setAuthError] = useState('')
 
   useEffect(() => {
-    const { data } = getClient().auth.onAuthStateChange((_event, nextSession) => setSession(nextSession))
+    const { data } = getClient().auth.onAuthStateChange((_event, session) => setAccessToken(session?.access_token ?? null))
     return () => data.subscription.unsubscribe()
   }, [])
 
   useEffect(() => {
-    if (!session) return
+    if (!accessToken) return
     let current = true
     void checkAdmin().then(
       (allowed) => {
-        if (current) setAuthorization({ session, allowed, error: allowed ? '' : 'This account does not have admin access.' })
+        if (current) setAuthorization({ token: accessToken, allowed, error: allowed ? '' : 'This account does not have admin access.' })
       },
       () => {
-        if (current) setAuthorization({ session, allowed: false, error: 'Could not verify admin access. Sign in again to retry.' })
+        if (current) setAuthorization({ token: accessToken, allowed: false, error: 'Could not verify admin access. Sign in again to retry.' })
       },
     )
     return () => { current = false }
-  }, [session])
+  }, [accessToken])
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -58,10 +61,10 @@ export function Admin() {
     }
   }
 
-  if (session === undefined || (session && authorization?.session !== session)) {
+  if (accessToken === undefined || (accessToken && authorization?.token !== accessToken)) {
     return <section className="card entry" role="status">Checking admin access…</section>
   }
-  if (session && authorization?.allowed) {
+  if (accessToken && authorization?.allowed) {
     return <Dashboard onSignOut={() => void signOut()} signOutError={authError} />
   }
 
@@ -75,7 +78,7 @@ export function Admin() {
         <label htmlFor="admin-password">Password</label>
         <input id="admin-password" type="password" autoComplete="current-password" required value={password}
           onChange={(event) => setPassword(event.target.value)} />
-        <Feedback>{authError || (session ? authorization?.error ?? '' : '')}</Feedback>
+        <Feedback>{authError || (accessToken ? authorization?.error ?? '' : '')}</Feedback>
         <button className="primary" type="submit" disabled={signingIn}>{signingIn ? 'Signing in…' : 'Sign in'}</button>
       </form>
     </section>
@@ -90,6 +93,11 @@ function Dashboard({ onSignOut, signOutError }: { onSignOut: () => void; signOut
   const [actionError, setActionError] = useState('')
   const [confirmFinish, setConfirmFinish] = useState(false)
   const selected = events.find((event) => event.id === selectedId) ?? events[0]
+  const game = useGame(selected?.id, true)
+  const summary = game.snapshot?.summary
+  const nextAct: Act | null = summary?.phase === 'lobby' && summary.sun_active > 0 && summary.moon_active > 0 ? 'rivalry'
+    : summary?.phase === 'rivalry' ? 'cooperation'
+    : summary?.phase === 'cooperation' && summary.cooperation_passed ? 'sacrifice' : null
 
   async function create(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault()
@@ -129,6 +137,20 @@ function Dashboard({ onSignOut, signOutError }: { onSignOut: () => void; signOut
     }
   }
 
+  async function manageGame(action: () => Promise<void>) {
+    if (saving) return
+    setSaving(true)
+    setActionError('')
+    try {
+      await action()
+    } catch (failure) {
+      setActionError(eventError(failure, 'Could not update the game. Try again.'))
+    } finally {
+      await Promise.all([game.refresh(), refresh()])
+      setSaving(false)
+    }
+  }
+
   return (
     <section className="dashboard" aria-labelledby="dashboard-title">
       <div className="section-heading"><h1 id="dashboard-title">Events</h1><button className="secondary" onClick={onSignOut}>Sign out</button></div>
@@ -160,7 +182,7 @@ function Dashboard({ onSignOut, signOutError }: { onSignOut: () => void; signOut
               <div><span>Join code</span><strong className="mono">{selected.join_code}</strong></div>
               <div role="status"><span>Participants{live ? ' · Live' : ''}</span><strong>{selected.participant_count.toLocaleString()}</strong></div>
             </div>
-            {selected.status !== 'completed' && (
+            {game.snapshot && !summary && selected.status !== 'completed' && (
               <div className="event-actions">
                 {confirmFinish && <p>Complete this event? New participants will no longer be able to join.</p>}
                 <button className="primary" disabled={saving} onClick={() => void advance()}>
@@ -169,6 +191,19 @@ function Dashboard({ onSignOut, signOutError }: { onSignOut: () => void; signOut
                 {confirmFinish && <button className="secondary" disabled={saving} onClick={() => setConfirmFinish(false)}>Cancel</button>}
               </div>
             )}
+            {game.error && <><Feedback>{game.error}</Feedback><button className="secondary" onClick={() => void game.refresh()}>Retry game connection</button></>}
+            {!summary && game.snapshot?.available && selected.status === 'lobby' && <div className="game-admin">
+              <button className="primary" disabled={saving} onClick={() => void manageGame(() => configureGame(selected.id, 8))}>Enable Device War</button>
+              <p className="muted">Enables faction assignment, matchmaking, and all three acts for this lobby.</p>
+            </div>}
+            {summary && game.snapshot && <>
+              <GameHost key={`${selected.id}:${summary.team_capacity}`} act={summary.phase === 'finished' ? 'eclipse' : summary.phase}
+                capacity={summary.team_capacity} waiting={summary.sun_waiting + summary.moon_waiting} busy={saving} advanceTo={nextAct}
+                onConfigure={(capacity) => void manageGame(() => configureGame(selected.id, capacity))}
+                onAdvance={() => { if (nextAct) void manageGame(() => advanceGame(selected.id, summary.phase, nextAct)) }} />
+              {summary.phase === 'lobby' && !nextAct && <p className="muted">Act I opens when both factions have an active player.</p>}
+              <GameView game={toGameView(game.snapshot, summary)} pending onAction={() => undefined} />
+            </>}
             <ShareLobby key={selected.id} event={selected} />
           </article>
         ) : (

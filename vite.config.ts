@@ -6,7 +6,10 @@ export default defineConfig(({ mode }) => {
   if (key && !key.startsWith('sb_publishable_') && !isLegacyAnonKey(key)) {
     throw new Error('Use a Supabase publishable or legacy anon key for VITE_SUPABASE_PUBLISHABLE_KEY.')
   }
-  return { plugins: [react()] }
+  return {
+    plugins: [react()],
+    build: { rolldownOptions: { input: ['index.html', 'admin/index.html'] } },
+  }
 })
 
 function isLegacyAnonKey(key: string) {

@@ -105,6 +105,16 @@ input::placeholder { color: #a2a397; }
 .full-width { width: 100%; margin-top: 12px; }
 .back-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; }
 
+.war-hero { display: grid; justify-items: center; gap: 14px; text-align: center; margin: 0 auto clamp(24px, 6vw, 52px); padding: 12px 0; }
+.war-hero h1 { font-size: clamp(3.2rem, 12vw, 8.5rem); font-weight: 950; letter-spacing: -.085em; line-height: .9; }
+.war-match { font-weight: 800; font-size: clamp(1.15rem, 4vw, 1.9rem); }
+.war-match span:first-child { color: #c6c5ff; }
+.war-match span:last-child { color: var(--orange); }
+.war-tagline { color: var(--muted); font-size: clamp(.95rem, 3.5vw, 1.12rem); }
+.war-cta { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; margin-top: 5px; }
+.war-cta:hover { background: #ffad77; }
+#join { scroll-margin-top: 20px; }
+
 .dashboard { display: grid; gap: 20px; }
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 9fr); align-items: start; gap: 16px; }
 .sidebar, .event-detail, .empty { padding: clamp(16px, 3vw, 26px); }
@@ -127,6 +137,27 @@ input::placeholder { color: #a2a397; }
 .share-info { flex: 1 1 225px; min-width: 0; display: grid; gap: 8px; }
 .share-actions { margin-top: 0; }
 .share-actions a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 5px; }
+
+.game, .game-consent { display: grid; gap: 13px; margin-top: 20px; }
+.game-act { color: var(--orange); font: 750 .8rem ui-monospace, monospace; text-transform: uppercase; letter-spacing: .08em; }
+.game-identity, .game-meter span { color: var(--muted); font-size: .875rem; }
+.game-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.game-buttons > * { flex: 1 1 125px; }
+.game-action { width: 100%; }
+.faction-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.faction-card { display: grid; gap: 6px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
+.faction-card--sun { color: var(--orange); }
+.faction-card--moon { color: #c6c5ff; }
+.faction-card span { color: var(--muted); font-size: .8rem; }
+.game progress { width: 100%; height: 13px; accent-color: currentColor; }
+.game-meter { display: grid; gap: 6px; color: var(--green); }
+.game-roster { display: grid; gap: 5px; padding: 0; margin: 0; list-style: none; }
+.game-roster li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.game-roster li strong { flex: none; font-size: .85rem; }
+.game-legends { display: grid; gap: 8px; padding-top: 10px; }
+.game select, .game-admin select { width: 100%; min-height: 44px; padding: 9px; border: 1px solid var(--line); border-radius: 8px; color: inherit; background: var(--field); font: inherit; }
+.game-admin { display: grid; gap: 12px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.game-admin .form { margin-top: 0; }
 
 @media (max-width: 670px) {
   .dashboard-grid { grid-template-columns: 1fr; }

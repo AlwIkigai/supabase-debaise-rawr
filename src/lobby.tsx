@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { eventError, getParticipantClient, joinCodePattern, joinEvent, lobbyPath, normalizeCode, type EventStatus } from './event-api'
+import { playGame, registerPlayer, toGameView } from './game-api'
+import { DeviceConsent, GameView, type DeviceOS, type GameAction } from './game-view'
 import { useEvents } from './use-events'
+import { useGame } from './use-game'
 
 const statusText = { lobby: 'Lobby', active: 'Active', completed: 'Completed' }
 
@@ -27,7 +30,7 @@ export function JoinForm() {
   }
 
   return (
-    <section className="entry card" aria-labelledby="join-title">
+    <section className="entry card" id="join" aria-labelledby="join-title">
       <div className="title-mark" aria-hidden="true"><i /><i /><i /></div>
       <h1 id="join-title">Join an event</h1>
       <p className="muted">Enter the join code shared by your host.</p>
@@ -51,9 +54,12 @@ export function Lobby({ code }: { code: string }) {
   const { events, loading, error, live, refresh } = useEvents(code)
   const event = events[0]
   const eventId = event?.id
+  const game = useGame(eventId)
+  const gameSummary = game.snapshot?.summary
   const [joined, setJoined] = useState(false)
   const [joining, setJoining] = useState(false)
   const [joinError, setJoinError] = useState('')
+  const [acting, setActing] = useState(false)
 
   useEffect(() => {
     if (!eventId) return
@@ -88,6 +94,35 @@ export function Lobby({ code }: { code: string }) {
     }
   }
 
+  async function joinWar(device: DeviceOS, consented: boolean) {
+    if (joining) return
+    setJoining(true)
+    setJoinError('')
+    try {
+      await registerPlayer(code, device, consented)
+      await game.refresh(true)
+      void refresh()
+    } catch (failure) {
+      setJoinError(eventError(failure, 'Could not join the war. Please try again.'))
+    } finally {
+      setJoining(false)
+    }
+  }
+
+  async function play(action: GameAction) {
+    if (!eventId || !game.snapshot?.me || acting) return
+    setActing(true)
+    setJoinError('')
+    try {
+      await playGame(eventId, game.snapshot.me, action)
+    } catch (failure) {
+      setJoinError(eventError(failure, 'Could not send that action. Try again.'))
+    } finally {
+      await game.refresh()
+      setActing(false)
+    }
+  }
+
   if (loading) return <section className="card entry" role="status">Loading lobby…</section>
   if (!event) return (
     <section className="card entry">
@@ -114,12 +149,16 @@ export function Lobby({ code }: { code: string }) {
         <span>{event.participant_count === 1 ? 'Participant' : 'Participants'}</span>
         <small>{live ? 'Live' : 'Connecting to live updates…'}</small>
       </div>
-      <Feedback>{joinError || error}</Feedback>
-      {joined ? <p className="joined" role="status">✓ You’re registered</p> : event.status !== 'completed' && (
+      <Feedback>{joinError || error || game.error}</Feedback>
+      {game.error && <button className="secondary" onClick={() => void game.refresh()}>Retry game connection</button>}
+      {gameSummary && game.snapshot ? <>
+        {!game.snapshot.me && gameSummary.phase !== 'finished' && <DeviceConsent busy={joining} onJoin={(device, consented) => void joinWar(device, consented)} />}
+        <GameView game={toGameView(game.snapshot, gameSummary)} pending={acting} onAction={(action) => void play(action)} />
+      </> : game.snapshot && (joined ? <p className="joined" role="status">✓ You’re registered</p> : event.status !== 'completed' && (
         <button className="primary full-width" type="button" disabled={joining} onClick={() => void join()}>
           {joining ? 'Joining…' : 'Join event'} <span aria-hidden="true">↗</span>
         </button>
-      )}
+      ))}
       <a className="back-link" href="/">← Enter another code</a>
     </section>
   )

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import type { GamePhase, GamePlayerRow, GameSacrificeRow, GameStateRow } from './game-api'
 
 export type EventStatus = 'lobby' | 'active' | 'completed'
 
@@ -15,6 +16,9 @@ type Database = {
   public: {
     Tables: {
       events: { Row: EventRow & Record<string, unknown>; Insert: never; Update: never; Relationships: [] }
+      game_state: ReadOnlyTable<GameStateRow>
+      game_players: ReadOnlyTable<GamePlayerRow>
+      game_sacrifices: ReadOnlyTable<GameSacrificeRow>
     }
     Views: Record<never, never>
     Functions: {
@@ -25,9 +29,20 @@ type Database = {
         Returns: EventRow[]
       }
       join_event: { Args: { p_join_code: string }; Returns: EventRow[] }
+      game_configure: { Args: { p_event_id: string; p_team_capacity: number }; Returns: GameStateRow[] }
+      game_join: { Args: { p_join_code: string; p_device_os: string; p_consented: boolean }; Returns: GamePlayerRow[] }
+      game_me: { Args: { p_event_id: string }; Returns: GamePlayerRow[] }
+      game_my_vote: { Args: { p_event_id: string }; Returns: boolean | null }
+      game_advance: { Args: { p_event_id: string; p_expected_phase: GamePhase; p_next_phase: GamePhase }; Returns: GameStateRow[] }
+      game_attack: { Args: { p_event_id: string; p_attack_number: number }; Returns: GamePlayerRow[] }
+      game_vote: { Args: { p_event_id: string; p_accept: boolean }; Returns: GameStateRow[] }
+      game_sacrifice: { Args: { p_event_id: string; p_recipient_player_id: string; p_confirmed: boolean }; Returns: GamePlayerRow[] }
+      game_cast_finale: { Args: { p_event_id: string }; Returns: GameStateRow[] }
     }
   }
 }
+
+type ReadOnlyTable<Row> = { Row: Row & Record<string, unknown>; Insert: never; Update: never; Relationships: [] }
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
@@ -95,7 +110,7 @@ export async function transitionEvent(event: EventRow, nextStatus: EventStatus) 
   if (error) throw error
 }
 
-export async function joinEvent(code: string) {
+export async function ensureParticipantSession() {
   const client = getParticipantClient()
   const { data: sessionData, error: sessionError } = await client.auth.getSession()
   if (sessionError) throw sessionError
@@ -107,7 +122,11 @@ export async function joinEvent(code: string) {
     user = data.user ?? undefined
   }
   if (!user) throw new Error('Unable to establish a participant session.')
+  return { client, user }
+}
 
+export async function joinEvent(code: string) {
+  const { client, user } = await ensureParticipantSession()
   const { data, error } = await client.rpc('join_event', { p_join_code: code }).single()
   if (error) throw error
   return { event: data, userId: user.id }
@@ -121,6 +140,7 @@ export function eventError(error: unknown, fallback: string) {
     case 'P0002': return 'This event could not be found.'
     case '22023': return 'Check the information you entered and try again.'
     case '23514': return 'The event status changed. Check the latest status and try again.'
+    case '55000': return 'Wait a moment before attacking again.'
     case 'invalid_credentials': return 'Check your email and password and try again.'
     case 'over_request_rate_limit': return 'Too many attempts. Wait a moment and try again.'
     default: return fallback

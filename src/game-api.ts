@@ -1,0 +1,156 @@
+import { ensureParticipantSession, getClient, getParticipantClient } from './event-api'
+import type { Act, DeviceOS, Faction, GameAction, GameState, Player } from './game-view'
+
+export type GamePhase = Act | 'finished'
+
+export interface GameStateRow {
+  event_id: string
+  phase: GamePhase
+  team_capacity: number
+  sun_active: number
+  moon_active: number
+  sun_waiting: number
+  moon_waiting: number
+  sun_health: number
+  moon_health: number
+  sun_score: number
+  moon_score: number
+  boss_health: number
+  boss_max_health: number
+  vote_eligible: number
+  votes_accept: number
+  votes_refuse: number
+  cooperation_passed: boolean
+  sun_champion_id: string | null
+  moon_champion_id: string | null
+  sun_finale_ready: boolean
+  moon_finale_ready: boolean
+  updated_at: string
+}
+
+export interface GamePlayerRow {
+  id: string
+  event_id: string
+  faction: Faction | null
+  player_state: 'active' | 'waitlisted' | 'spectator' | 'ghost'
+  queue_position: number | null
+  xp: number
+  level: number
+  power: number
+  attack_count: number
+  joined_at: string
+}
+
+export interface GameSacrificeRow {
+  event_id: string
+  donor_player_id: string
+  recipient_player_id: string
+  power_transferred: number
+  sacrificed_at: string
+}
+
+export interface GameSnapshot {
+  available: boolean
+  summary: GameStateRow | null
+  me: GamePlayerRow | null
+  players: GamePlayerRow[]
+  sacrifices: GameSacrificeRow[]
+  myVote: boolean | null
+}
+
+const empty = { summary: null, me: null, players: [], sacrifices: [], myVote: null }
+
+export async function readGame(eventId: string, admin: boolean, signedIn: boolean): Promise<GameSnapshot> {
+  const client = admin ? getClient() : getParticipantClient()
+  const { data: summary, error } = await client.from('game_state').select('*').eq('event_id', eventId).maybeSingle()
+  if (error?.code === '42P01' || error?.code === 'PGRST205') return { ...empty, available: false }
+  if (error) throw error
+  if (!summary) return { ...empty, available: true }
+
+  let me: GamePlayerRow | null = null
+  if (!admin && signedIn) {
+    const result = await client.rpc('game_me', { p_event_id: eventId }).maybeSingle()
+    if (result.error) throw result.error
+    me = result.data
+  }
+  if (!admin && !me) return { ...empty, available: true, summary }
+
+  const [players, sacrifices, vote] = await Promise.all([
+    client.from('game_players').select('*').eq('event_id', eventId).order('joined_at'),
+    client.from('game_sacrifices').select('*').eq('event_id', eventId).order('sacrificed_at'),
+    !admin && summary.phase === 'cooperation' ? client.rpc('game_my_vote', { p_event_id: eventId }) : null,
+  ])
+  const detailError = players.error ?? sacrifices.error ?? vote?.error
+  if (detailError) throw detailError
+  return { available: true, summary, me, players: players.data ?? [], sacrifices: sacrifices.data ?? [], myVote: vote?.data ?? null }
+}
+
+export async function registerPlayer(code: string, device: DeviceOS, consented: boolean) {
+  const { client } = await ensureParticipantSession()
+  const { error } = await client.rpc('game_join', { p_join_code: code, p_device_os: device, p_consented: consented }).single()
+  if (error) throw error
+}
+
+export async function configureGame(eventId: string, capacity: number) {
+  const { error } = await getClient().rpc('game_configure', { p_event_id: eventId, p_team_capacity: capacity }).single()
+  if (error) throw error
+}
+
+export async function advanceGame(eventId: string, phase: GamePhase, next: GamePhase) {
+  const { error } = await getClient().rpc('game_advance', { p_event_id: eventId, p_expected_phase: phase, p_next_phase: next }).single()
+  if (error) throw error
+}
+
+export async function playGame(eventId: string, player: GamePlayerRow, action: GameAction) {
+  const client = getParticipantClient()
+  const p_event_id = eventId
+  switch (action.type) {
+    case 'attack': {
+      const { error } = await client.rpc('game_attack', { p_event_id, p_attack_number: player.attack_count + 1 }).single()
+      if (error) throw error
+      break
+    }
+    case 'vote': {
+      const { error } = await client.rpc('game_vote', { p_event_id, p_accept: action.accept }).single()
+      if (error) throw error
+      break
+    }
+    case 'sacrifice': {
+      const { error } = await client.rpc('game_sacrifice', { p_event_id, p_recipient_player_id: action.target, p_confirmed: true }).single()
+      if (error) throw error
+      break
+    }
+    case 'finale': {
+      const { error } = await client.rpc('game_cast_finale', { p_event_id }).single()
+      if (error) throw error
+      break
+    }
+  }
+}
+
+function displayPlayer(row: GamePlayerRow): Player {
+  const group = row.faction === 'sun' ? 'Sun' : row.faction === 'moon' ? 'Moon' : 'Spectator'
+  return { id: row.id, name: `${group} ${row.id.slice(0, 4).toUpperCase()}`, faction: row.faction, status: row.player_state, level: row.level, xp: row.xp, power: row.power, queuePosition: row.queue_position }
+}
+
+export function toGameView(snapshot: GameSnapshot, summary: GameStateRow): GameState {
+  const players = snapshot.players.map(displayPlayer)
+  return {
+    act: summary.phase === 'finished' ? 'eclipse' : summary.phase,
+    player: snapshot.me ? displayPlayer(snapshot.me) : null,
+    players,
+    factions: [
+      { faction: 'sun', health: summary.sun_health, score: summary.sun_score, players: summary.sun_active },
+      { faction: 'moon', health: summary.moon_health, score: summary.moon_score, players: summary.moon_active },
+    ],
+    voting: { accepted: summary.votes_accept, eligible: summary.vote_eligible, vote: snapshot.myVote, passed: summary.cooperation_passed },
+    boss: { health: summary.boss_health, maxHealth: summary.boss_max_health },
+    champions: players.filter((player) => player.id === summary.sun_champion_id || player.id === summary.moon_champion_id),
+    ready: { sun: summary.sun_finale_ready, moon: summary.moon_finale_ready },
+    legends: snapshot.sacrifices.flatMap((entry) => {
+      const donor = players.find((player) => player.id === entry.donor_player_id)
+      return donor ? [donor] : []
+    }),
+    finished: summary.phase === 'finished',
+  }
+}
