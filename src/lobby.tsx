@@ -1,0 +1,126 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { eventError, getParticipantClient, joinCodePattern, joinEvent, lobbyPath, normalizeCode, type EventStatus } from './event-api'
+import { useEvents } from './use-events'
+
+const statusText = { lobby: 'Lobby', active: 'Active', completed: 'Completed' }
+
+export function Status({ status }: { status: EventStatus }) {
+  return <span className={`status status--${status}`}><span className="status-dot" />{statusText[status]}</span>
+}
+
+export function Feedback({ children }: { children: string }) {
+  return children ? <p className="feedback" role="alert">{children}</p> : null
+}
+
+export function JoinForm() {
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const normalized = normalizeCode(code)
+    if (!joinCodePattern.test(normalized)) {
+      setError('Enter the six-character code from the host.')
+      return
+    }
+    window.location.assign(lobbyPath(normalized))
+  }
+
+  return (
+    <section className="entry card" aria-labelledby="join-title">
+      <div className="title-mark" aria-hidden="true"><i /><i /><i /></div>
+      <h1 id="join-title">Join an event</h1>
+      <p className="muted">Enter the join code shared by your host.</p>
+      <form onSubmit={submit} className="form">
+        <label htmlFor="join-code">Join code</label>
+        <input id="join-code" className="code-input" placeholder="ABC123" autoCapitalize="characters"
+          autoComplete="off" spellCheck={false} maxLength={6} required aria-describedby={error ? 'join-error' : undefined}
+          value={code} onChange={(event) => { setCode(event.target.value.toUpperCase()); setError('') }} />
+        {error && <p id="join-error" className="feedback" role="alert">{error}</p>}
+        <button className="primary" type="submit">Open lobby <span aria-hidden="true">↗</span></button>
+      </form>
+    </section>
+  )
+}
+
+function registrationKey(eventId: string, userId: string) {
+  return `device-war:joined:${eventId}:${userId}`
+}
+
+export function Lobby({ code }: { code: string }) {
+  const { events, loading, error, live, refresh } = useEvents(code)
+  const event = events[0]
+  const eventId = event?.id
+  const [joined, setJoined] = useState(false)
+  const [joining, setJoining] = useState(false)
+  const [joinError, setJoinError] = useState('')
+
+  useEffect(() => {
+    if (!eventId) return
+    const { data } = getParticipantClient().auth.onAuthStateChange((_authEvent, session) => {
+      if (!session) { setJoined(false); return }
+      try {
+        setJoined(window.localStorage.getItem(registrationKey(eventId, session.user.id)) === 'yes')
+      } catch {
+        // The join still works when browser storage is unavailable.
+      }
+    })
+    return () => data.subscription.unsubscribe()
+  }, [eventId])
+
+  async function join() {
+    if (joining || joined) return
+    setJoining(true)
+    setJoinError('')
+    try {
+      const result = await joinEvent(code)
+      setJoined(true)
+      try {
+        window.localStorage.setItem(registrationKey(result.event.id, result.userId), 'yes')
+      } catch {
+        // Supabase enforces one registration per user independently of this marker.
+      }
+    } catch (failure) {
+      setJoinError(eventError(failure, 'Could not join the event. Please try again.'))
+    } finally {
+      setJoining(false)
+      void refresh()
+    }
+  }
+
+  if (loading) return <section className="card entry" role="status">Loading lobby…</section>
+  if (!event) return (
+    <section className="card entry">
+      <h1>{error ? 'Lobby unavailable' : 'Event not found'}</h1>
+      {error ? <><Feedback>{error}</Feedback><button className="secondary" onClick={() => void refresh()}>Try again</button></>
+        : <p className="muted">Check the code with your host.</p>}
+      <a className="back-link" href="/">← Enter another code</a>
+    </section>
+  )
+
+  const statusMessage = {
+    lobby: 'Waiting for the host to start the event.',
+    active: 'The event is underway.',
+    completed: 'This event has ended.',
+  }[event.status]
+
+  return (
+    <section className="card entry lobby" aria-labelledby="lobby-title">
+      <div className="lobby-top"><Status status={event.status} /><span className="join-tag">{event.join_code}</span></div>
+      <h1 id="lobby-title">{event.name}</h1>
+      <p className="muted">{statusMessage}</p>
+      <div className="count-block" role="status">
+        <strong>{event.participant_count.toLocaleString()}</strong>
+        <span>{event.participant_count === 1 ? 'Participant' : 'Participants'}</span>
+        <small>{live ? 'Live' : 'Connecting to live updates…'}</small>
+      </div>
+      <Feedback>{joinError || error}</Feedback>
+      {joined ? <p className="joined" role="status">✓ You’re registered</p> : event.status !== 'completed' && (
+        <button className="primary full-width" type="button" disabled={joining} onClick={() => void join()}>
+          {joining ? 'Joining…' : 'Join event'} <span aria-hidden="true">↗</span>
+        </button>
+      )}
+      <a className="back-link" href="/">← Enter another code</a>
+    </section>
+  )
+}
