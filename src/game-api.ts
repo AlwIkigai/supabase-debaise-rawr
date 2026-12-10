@@ -27,6 +27,8 @@ export interface GameStateRow {
   sun_finale_ready: boolean
   moon_finale_ready: boolean
   updated_at: string
+  raid_attack_at?: string | null
+  raid_attack_seq?: number
 }
 
 export interface GamePlayerRow {
@@ -50,6 +52,10 @@ export interface GamePlayerRow {
   last_skill: CombatCommand | null
   last_amount: number
   joined_at: string
+  raid_hp?: number
+  raid_guard_until?: string | null
+  raid_down_until?: string | null
+  raid_action_ready_at?: string | null
 }
 
 export interface GameSacrificeRow {
@@ -123,6 +129,11 @@ export async function playGame(eventId: string, player: GamePlayerRow, action: G
       if (error) throw error
       break
     }
+    case 'raid_support': {
+      const { error } = await client.rpc('raid_support', { p_event_id, p_action: action.action, p_target: action.target ?? null }).single()
+      if (error) throw error
+      break
+    }
     case 'vote': {
       const { error } = await client.rpc('game_vote', { p_event_id, p_accept: action.accept }).single()
       if (error) throw error
@@ -146,6 +157,7 @@ function displayPlayer(row: GamePlayerRow): Player {
   return {
     id: row.id, name: `${group} ${row.id.slice(0, 4).toUpperCase()}`, faction: row.faction, status: row.player_state,
     level: row.level, xp: row.xp, power: row.power, queuePosition: row.queue_position,
+    raid: typeof row.raid_hp === 'number' ? { hp: row.raid_hp, guardUntil: Date.parse(row.raid_guard_until ?? '') || 0, downUntil: Date.parse(row.raid_down_until ?? '') || 0, readyAt: Date.parse(row.raid_action_ready_at ?? '') || 0 } : undefined,
     combat: {
       sequence: row.attack_count, mp: row.mp ?? 40, mpUpdatedAt: Date.parse(row.mp_updated_at) || Date.now(),
       valor: row.valor ?? 0, lane: row.lane ?? 0, readyAt: Date.parse(row.ready_at) || 0,
@@ -167,6 +179,7 @@ export function toGameView(snapshot: GameSnapshot, summary: GameStateRow): GameS
     ],
     voting: { accepted: summary.votes_accept, eligible: summary.vote_eligible, vote: snapshot.myVote, passed: summary.cooperation_passed },
     boss: { health: summary.boss_health, maxHealth: summary.boss_max_health },
+    raid: summary.raid_attack_at && typeof summary.raid_attack_seq === 'number' ? { nextAt: Date.parse(summary.raid_attack_at), sequence: summary.raid_attack_seq } : undefined,
     champions: players.filter((player) => player.id === summary.sun_champion_id || player.id === summary.moon_champion_id),
     ready: { sun: summary.sun_finale_ready, moon: summary.moon_finale_ready },
     legends: snapshot.sacrifices.flatMap((entry) => {

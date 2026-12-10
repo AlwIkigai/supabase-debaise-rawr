@@ -1,0 +1,10 @@
+.raid-panel{display:grid;gap:.65rem;margin:.7rem 0;color:inherit}
+.raid-voice{justify-self:end;font-size:.85rem}
+.raid-warning{display:grid;gap:.25rem;border:1px solid #96774d;border-radius:.65rem;padding:.8rem;background:#211b2c;color:#f8e8cb}
+.raid-warning small{letter-spacing:.09em;color:#f4c677}
+.raid-warning[data-warning]{border-color:#f17483;background:#3e182a;box-shadow:0 0 12px #f1748340}
+.raid-quote{font-style:italic;color:#ffb9bd}
+.raid-health{display:grid;gap:.3rem}
+.raid-health progress{width:100%;accent-color:#72c98b}
+.raid-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+.raid-controls button{min-width:0;padding:.55rem .3rem;white-space:normal}

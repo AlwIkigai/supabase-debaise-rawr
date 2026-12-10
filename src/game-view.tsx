@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BattlefieldMap } from './battlefield-map'
 import { skills, type CombatCommand, type CombatState } from './combat'
 import './battle.css'
+import { RaidPanel } from './raid-panel'
 
 export type Faction = 'sun' | 'moon'
 export type DeviceOS = 'android' | 'apple' | 'unsupported'
@@ -18,6 +19,7 @@ export interface Player {
   power: number
   queuePosition: number | null
   combat: CombatState
+  raid?: { hp: number; guardUntil: number; downUntil: number; readyAt: number }
 }
 
 export interface GameState {
@@ -27,6 +29,7 @@ export interface GameState {
   factions: { faction: Faction; health: number; score: number; players: number }[]
   voting: { accepted: number; eligible: number; vote: boolean | null; passed: boolean }
   boss: { health: number; maxHealth: number }
+  raid?: { nextAt: number; sequence: number }
   champions: Player[]
   ready: Record<Faction, boolean>
   legends: Player[]
@@ -34,6 +37,7 @@ export interface GameState {
 }
 
 export type GameAction = { type: 'finale' } | { type: 'vote'; accept: boolean } | { type: 'sacrifice'; target: string }
+  | { type: 'raid_support'; action: 'guard' | 'heal' | 'revive'; target?: string }
   | { type: 'technique'; technique: CombatCommand; chant?: string }
 
 const factionNames = { sun: 'Order of the Sun', moon: 'Order of the Moon' }
@@ -121,7 +125,7 @@ export function GameView({ game, pending, scheduled = false, actionError, onActi
   )
 
   function issueTechnique(technique: CombatCommand, chant?: string) {
-    if (!combatOpen || pending) return
+    if (!combatOpen || pending || (act === 'cooperation' && player?.raid?.hp === 0)) return
     onAction({ type: 'technique', technique, chant })
   }
 
@@ -141,9 +145,11 @@ export function GameView({ game, pending, scheduled = false, actionError, onActi
         <span key={act} className="battle-illustration" aria-hidden="true" />
         {act !== 'lobby' && <p className="game-act" role="status"><span key={act}>{chapterLabels[act]}</span></p>}
         <h2 id="game-title">{finished && act === 'eclipse' ? endingTitle : sceneTitles[act]}</h2>
-        <BattlefieldMap game={game} onTechnique={combatOpen ? issueTechnique : undefined} pending={pending} reward={reward} actionError={actionError}
+        <BattlefieldMap game={game} onTechnique={combatOpen && !(act === 'cooperation' && player?.raid?.hp === 0) ? issueTechnique : undefined} pending={pending} reward={reward} actionError={actionError}
           onBattleCommands={hasBattleCommand ? focusBattleCommand : undefined} />
       </header>
+
+      {act !== 'lobby' && <RaidPanel game={game} pending={pending} onAction={onAction} />}
 
       {act === 'lobby' && <p className="muted">{player?.status === 'waitlisted' ? 'You’ll join your faction if a spot opens before Act I.' : lobbyMessage}</p>}
 
