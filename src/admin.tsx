@@ -4,6 +4,7 @@ import { advanceGame, configureGame, toGameView } from './game-api'
 import { GameHost } from './game-host'
 import { GameView, type Act } from './game-view'
 import { Feedback, Status } from './lobby'
+import { LobbyQr, publicLobbyUrl } from './lobby-qr'
 import { useEvents } from './use-events'
 import { useGame } from './use-game'
 
@@ -215,21 +216,9 @@ function Dashboard({ onSignOut, signOutError }: { onSignOut: () => void; signOut
 }
 
 function ShareLobby({ event }: { event: EventRow }) {
-  const link = new URL(lobbyPath(event.join_code), window.location.origin).href
-  const [qr, setQr] = useState('')
-  const [qrError, setQrError] = useState('')
+  const link = publicLobbyUrl(event.join_code)
   const [copyStatus, setCopyStatus] = useState('')
 
-  useEffect(() => {
-    let current = true
-    void import('qrcode').then(({ default: qrCode }) => qrCode.toDataURL(link, {
-      width: 192, margin: 4, errorCorrectionLevel: 'M',
-    })).then(
-      (image) => { if (current) setQr(image) },
-      () => { if (current) setQrError('Could not display the QR code. Share the link below.') },
-    )
-    return () => { current = false }
-  }, [link])
 
   async function copyLink() {
     try {
@@ -242,10 +231,9 @@ function ShareLobby({ event }: { event: EventRow }) {
 
   return (
     <section className="share" aria-label="Share lobby">
-      {qr && <img src={qr} width={120} height={120} alt={`QR code for the ${event.name} lobby`} />}
+      <LobbyQr event={event} size={120} />
       <div className="share-info">
         <h3>Share lobby</h3>
-        <Feedback>{qrError}</Feedback>
         <input aria-label="Public lobby link" readOnly value={link} onFocus={(focus) => focus.currentTarget.select()} />
         <div className="share-actions">
           <button className="secondary" onClick={() => void copyLink()}>Copy link</button>

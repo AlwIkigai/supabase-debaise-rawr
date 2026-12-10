@@ -1,6 +1,6 @@
 # Device War Event Server contract
 
-The application is a static Vite SPA. `/` accepts a join code, `/?join=ABC123` opens a public lobby, and `/?admin=1` opens the admin interface. The QR encodes the same absolute public lobby URL. The frontend reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` at build time. These are the only Supabase values the browser needs.
+The application is a static Vite SPA. `/` accepts a join code, `/?join=ABC123` opens a public lobby, and `/admin` opens the admin interface. Both the public lobby and the admin event view display a QR encoding the absolute public lobby URL. Viewing the QR requires no registration. The frontend reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` at build time. These are the only Supabase values the browser needs.
 
 ## Supabase Auth and authorization
 
@@ -92,7 +92,7 @@ Functions live in `public`. A mutation returning `SETOF` returns exactly one row
 
 ### Game rules and client behavior
 
-- Device detection is browser-provided and best effort. Request consent before reading browser device information. Unsupported devices and players who decline enter as spectators. Retain the separate anonymous participant session across refreshes.
+- Device detection is browser-provided and best effort. After consent, classify iPhones as `apple` and Android phone browsers as `android`. Laptops, tablets, other unrecognized browsers and players who decline enter as spectators. Returning faction members on unsupported devices see the spectator view. Retain the separate anonymous participant session across refreshes.
 - Lobby seats are assigned in registration order within each faction and promoted automatically as demand or capacity changes. Each faction stays within the configured capacity, and active rosters differ by at most one. Nobody switches factions. Rosters freeze when Rivalry starts. New arrivals can watch from the waitlist or as spectators.
 - `phase` is `lobby → rivalry → cooperation → sacrifice → eclipse → finished`. Use `game_advance` for gameplay events. `events.status` remains the Prong 1 summary and changes to `active` at Rivalry and `completed` at the end of Eclipse.
 - In Rivalry, accepted taps gain XP and deal server-calculated damage normalized by the acting faction's size. Use `sun_health`, `moon_health`, `sun_score`, `moon_score`, and player `xp` and `level` to display combat state. Throttled taps return `55000`; keep the same next attack number when retrying.

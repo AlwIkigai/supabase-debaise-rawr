@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { eventError, getParticipantClient, joinCodePattern, joinEvent, lobbyPath, normalizeCode, type EventStatus } from './event-api'
 import { playGame, registerPlayer, toGameView } from './game-api'
-import { DeviceConsent, GameView, type DeviceOS, type GameAction } from './game-view'
+import { detectDeviceOS, DeviceConsent, GameView, type DeviceOS, type GameAction } from './game-view'
+import { LobbyQr } from './lobby-qr'
 import { useEvents } from './use-events'
 import { useGame } from './use-game'
 
@@ -60,6 +61,12 @@ export function Lobby({ code }: { code: string }) {
   const [joining, setJoining] = useState(false)
   const [joinError, setJoinError] = useState('')
   const [acting, setActing] = useState(false)
+  // An existing faction seat records prior consent. Recheck it on this browser.
+  const watchOnly = Boolean(game.snapshot?.me?.faction) && detectDeviceOS() === 'unsupported'
+  const gameView = gameSummary && game.snapshot && toGameView(game.snapshot, gameSummary)
+  if (watchOnly && gameView?.player) {
+    gameView.player = { ...gameView.player, faction: null, status: 'spectator' }
+  }
 
   useEffect(() => {
     if (!eventId) return
@@ -110,7 +117,7 @@ export function Lobby({ code }: { code: string }) {
   }
 
   async function play(action: GameAction) {
-    if (!eventId || !game.snapshot?.me || acting) return
+    if (!eventId || !game.snapshot?.me || watchOnly || acting) return
     setActing(true)
     setJoinError('')
     try {
@@ -142,18 +149,23 @@ export function Lobby({ code }: { code: string }) {
   return (
     <section className="card entry lobby" aria-labelledby="lobby-title">
       <div className="lobby-top"><Status status={event.status} /><span className="join-tag">{event.join_code}</span></div>
-      <h1 id="lobby-title">{event.name}</h1>
-      <p className="muted">{statusMessage}</p>
+      <div className="lobby-intro">
+        <div><h1 id="lobby-title">{event.name}</h1><p className="muted">{statusMessage}</p></div>
+        <figure className="lobby-qr">
+          <LobbyQr event={event} size={384} />
+          <figcaption>Scan to open this lobby</figcaption>
+        </figure>
+      </div>
       <div className="count-block" role="status">
         <strong>{event.participant_count.toLocaleString()}</strong>
-        <span>{event.participant_count === 1 ? 'Participant' : 'Participants'}</span>
+        <span>{event.participant_count === 1 ? 'Registered participant' : 'Registered participants'}</span>
         <small>{live ? 'Live' : 'Connecting to live updates…'}</small>
       </div>
       <Feedback>{joinError || error || game.error}</Feedback>
       {game.error && <button className="secondary" onClick={() => void game.refresh()}>Retry game connection</button>}
-      {gameSummary && game.snapshot ? <>
+      {gameView && gameSummary && game.snapshot ? <>
         {!game.snapshot.me && gameSummary.phase !== 'finished' && <DeviceConsent busy={joining} onJoin={(device, consented) => void joinWar(device, consented)} />}
-        <GameView game={toGameView(game.snapshot, gameSummary)} pending={acting} onAction={(action) => void play(action)} />
+        <GameView game={gameView} pending={acting} onAction={(action) => void play(action)} />
       </> : game.snapshot && (joined ? <p className="joined" role="status">✓ You’re registered</p> : event.status !== 'completed' && (
         <button className="primary full-width" type="button" disabled={joining} onClick={() => void join()}>
           {joining ? 'Joining…' : 'Join event'} <span aria-hidden="true">↗</span>

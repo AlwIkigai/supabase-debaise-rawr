@@ -36,10 +36,10 @@ const initialFactionHealth = 1000
 export const actNames = { lobby: 'Lobby', rivalry: 'Act I · Rivalry', cooperation: 'Act II · Cooperation', sacrifice: 'Act III · Sacrifice', eclipse: 'Eclipse' }
 
 export function detectDeviceOS(): DeviceOS {
-  const browser = navigator as Navigator & { userAgentData?: { platform?: string } }
-  const platform = `${browser.userAgentData?.platform ?? ''} ${navigator.userAgent}`
-  if (/android/i.test(platform)) return 'android'
-  if (/iphone|ipad|ipod|macintosh|mac os x|macos/i.test(platform)) return 'apple'
+  const ua = navigator.userAgent
+  if (/Windows|CrOS|iPad|iPod|Tablet|Android TV|Smart-TV|Silk\/|Kindle|Wear OS/i.test(ua)) return 'unsupported'
+  if (/\biPhone\b/i.test(ua)) return 'apple'
+  if (/\bAndroid\b/i.test(ua) && /\bMobile\b/i.test(ua)) return 'android'
   return 'unsupported'
 }
 
@@ -47,7 +47,7 @@ export function DeviceConsent({ busy, onJoin }: { busy: boolean; onJoin: (device
   return (
     <section className="game-consent" aria-labelledby="device-consent-title">
       <h2 id="device-consent-title">Choose how to join</h2>
-      <p className="muted">Allow this browser to check whether you’re using Android or Apple for faction assignment. Only the device category is sent.</p>
+      <p className="muted">Play on an iPhone or Android phone. Laptops and tablets can watch. Allow a device check to join, or choose Watch only.</p>
       <div className="game-buttons">
         <button className="primary" disabled={busy} onClick={() => onJoin(detectDeviceOS(), true)}>{busy ? 'Joining…' : 'Allow and join'}</button>
         <button className="secondary" disabled={busy} onClick={() => onJoin('unsupported', false)}>Watch only</button>
@@ -135,7 +135,7 @@ export function GameView({ game, pending, onAction }: { game: GameState; pending
         <ul className="game-roster" aria-label="Champions">{champions.map((champion) => <li key={champion.id}>
           <span>{champion.faction === 'sun' ? 'The Last Sun' : 'The Last Moon'} · {champion.name}</span><strong>{champion.power} power{champion.faction && ready[champion.faction] ? ' · Ready' : ''}</strong>
         </li>)}</ul>
-        {!finished && player?.faction && champions.some((champion) => champion.id === player.id) && <button className="primary game-action" disabled={pending || ready[player.faction]} onClick={() => onAction({ type: 'finale' })}>{ready[player.faction] ? 'Waiting for the other champion' : 'Unleash final attack'}</button>}
+        {!finished && canPlay && player?.faction && champions.some((champion) => champion.id === player.id) && <button className="primary game-action" disabled={pending || ready[player.faction]} onClick={() => onAction({ type: 'finale' })}>{ready[player.faction] ? 'Waiting for the other champion' : 'Unleash final attack'}</button>}
       </>}
 
       {legends.length > 0 && <section className="game-legends" aria-labelledby="legends-title">
