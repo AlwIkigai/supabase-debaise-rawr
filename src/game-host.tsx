@@ -22,7 +22,7 @@ export function GameHost({ act, capacity, waiting, busy, advanceTo, onConfigure,
 
   return (
     <section className="game-admin" aria-label="Game controls">
-      <div className="section-heading"><h3>{actNames[act]}</h3><span className="muted">{waiting} waiting</span></div>
+      <div className="section-heading"><h3>Host controls</h3><span className="muted">{waiting} waiting</span></div>
       {act === 'lobby' && <form className="form" onSubmit={save}>
         <label htmlFor="team-capacity">Capacity per faction</label>
         <input id="team-capacity" type="number" min={1} max={100} step={1} required value={limit} disabled={busy} onChange={(event) => setLimit(event.target.value)} />

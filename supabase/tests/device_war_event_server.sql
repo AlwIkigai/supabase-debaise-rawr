@@ -1,4 +1,4 @@
--- Run as postgres against a migrated Device War database.
+-- Run as postgres against a migrated Debaise Rawr database.
 -- Fixture users, the temporary allowlist change and all events roll back.
 begin;
 set local plpgsql.check_asserts = on;
@@ -32,10 +32,10 @@ begin
         raise exception 'Expected invalid event name to fail.';
     exception when sqlstate '22023' then null;
     end;
-    select * into strict event_row from public.create_event(' Device War test ');
+    select * into strict event_row from public.create_event(' Debaise Rawr test ');
     event_id := event_row.id;
     event_code := event_row.join_code;
-    assert event_row.name = 'Device War test' and event_row.status = 'lobby'
+    assert event_row.name = 'Debaise Rawr test' and event_row.status = 'lobby'
         and event_row.participant_count = 0 and event_code ~ '^[A-Z0-9]{6}$';
     select join_code into strict second_code from public.create_event('Second test event');
     assert event_code <> second_code, 'Each event gets its own code.';

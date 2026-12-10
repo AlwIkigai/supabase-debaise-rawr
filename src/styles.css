@@ -41,21 +41,16 @@ h3 { font-size: 1rem; }
   border-bottom: 1px solid var(--line);
 }
 .brand { display: inline-flex; gap: 11px; align-items: center; color: inherit; text-decoration: none; }
-.brand-mark {
-  display: grid;
-  place-items: center;
-  flex: 0 0 38px;
-  aspect-ratio: 1;
-  background: var(--orange);
-  color: var(--canvas);
-  border-radius: 9px;
-  font-size: .85rem;
-  font-weight: 950;
-  letter-spacing: -.06em;
+.brand-crest {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #a98a63;
+  border-radius: 10px 3px;
+  box-shadow: 0 3px 12px #080b1880;
 }
-.brand strong, .brand small { display: block; white-space: nowrap; }
+.brand strong { display: block; white-space: nowrap; }
 .brand strong { font-size: .95rem; letter-spacing: .06em; }
-.brand small { margin-top: 3px; color: var(--muted); font: 650 .65rem ui-monospace, monospace; letter-spacing: .09em; }
 .site-header nav { display: flex; gap: 4px; }
 .site-header nav a { color: var(--muted); border-radius: 7px; padding: 12px; text-decoration: none; font-size: .88rem; font-weight: 650; }
 .site-header nav a:hover, .site-header nav a[aria-current] { color: #fff; background: var(--card); }

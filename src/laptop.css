@@ -1,0 +1,147 @@
+@media (min-width: 960px) {
+  .shell--player:not(.shell--landing) .main,
+  .shell--host .main {
+    width: min(1280px, calc(100% - 64px));
+    padding-top: clamp(20px, 3vh, 34px);
+  }
+
+  .shell--player:has(.quest-lobby) .site-header { width: calc(100% - clamp(24px, 3vw, 56px)); }
+
+  .shell--player .entry.quest-menu {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
+    max-width: 1040px;
+    padding: 0;
+  }
+
+  .quest-menu .quest-menu-heading {
+    position: relative;
+    isolation: isolate;
+    min-height: 420px;
+    margin: 0;
+    padding: clamp(24px, 3vw, 48px);
+    border: 0;
+    border-right: 1px solid #a38a65;
+    background:
+      linear-gradient(0deg, #110f21 1%, #181323de 20%, #18132305 65%),
+      url('./assets/jrpg-rivalry.webp') 43% center / cover;
+  }
+
+  .quest-menu-heading::after {
+    content: '';
+    position: absolute;
+    inset: 8px;
+    border: 1px solid #ffe0ae52;
+    pointer-events: none;
+  }
+
+  .quest-menu .quest-menu-heading h1 {
+    font-size: clamp(2.4rem, 4vw, 3.9rem);
+    line-height: 1.03;
+    text-wrap: balance;
+  }
+
+  .shell--player .quest-menu .quest-menu-options {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    min-width: 0;
+    padding: clamp(22px, 3vw, 40px);
+    background: linear-gradient(145deg, #292235, #171624 66%);
+  }
+
+  .shell--player .quest-menu-options > :is(.daily-feature, .event-list, .form) { margin: 0; }
+
+  .shell--player .entry.quest-lobby {
+    grid-template-columns: clamp(232px, 24vw, 320px) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: 'heading play' 'qr play' 'back play' '. play';
+    gap: 18px clamp(20px, 2.4vw, 36px);
+    max-width: none;
+    padding: clamp(18px, 2vw, 30px);
+    background: linear-gradient(116deg, #242030, #121526 66%);
+  }
+
+  .shell--player .main:has(.quest-lobby) { width: calc(100% - clamp(24px, 3vw, 56px)); }
+
+  .shell--player .entry.quest-lobby[data-enlisting] {
+    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-areas: 'heading play' 'enlist play' 'qr play' 'back play' '. play';
+  }
+
+  .shell--player .entry.quest-lobby::before { display: none; }
+
+  .shell--player .quest-lobby .lobby-heading {
+    align-self: start;
+    padding: 18px 16px;
+    border-top: 2px solid #c8a16c;
+    border-bottom: 1px solid #836b75;
+    background:
+      linear-gradient(85deg, #171323ed 20%, #1c1630a8 90%),
+      url('./assets/jrpg-home.webp') center / cover;
+  }
+
+  .quest-lobby .lobby-heading h1 {
+    margin-block: 15px 6px;
+    font-size: clamp(1.75rem, 2.8vw, 2.6rem);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  .shell--player .quest-lobby .lobby-qr {
+    justify-self: stretch;
+    gap: 12px;
+    padding: clamp(12px, 1.4vw, 20px);
+    border: 1px solid #827082;
+    border-radius: 3px;
+    background: linear-gradient(140deg, #30283b, #1c1c30);
+    box-shadow: inset 0 0 0 4px #171622;
+  }
+
+  .shell--player .quest-lobby .lobby-qr figcaption {
+    color: #f3e5cf;
+    font-size: .88rem;
+  }
+
+  .quest-lobby .back-link { padding-inline: 4px; }
+  .quest-lobby .lobby-play > .game[data-act] { margin-top: 14px; }
+  .quest-lobby .lobby-play > .game[data-act]:first-child { margin-top: 0; }
+  .shell--player .quest-lobby .game[data-act] { padding: 14px; }
+  .quest-lobby .field-stage { height: clamp(300px, 48vh, 560px); }
+
+  .shell--player .quest-lobby .game-consent {
+    gap: 8px;
+    padding: 14px 18px;
+  }
+
+  .quest-lobby .game-consent h2 { font-size: 1.45rem; }
+  .quest-lobby .game-consent .game-buttons { justify-content: start; }
+  .quest-lobby .game-consent button { flex: 1 1 100px; padding-inline: .65rem; }
+  .quest-lobby .game-consent .muted { font-size: .9rem; }
+
+  .shell--host .entry[aria-labelledby='admin-title'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    max-width: 900px;
+    overflow: hidden;
+  }
+
+  .shell--host .entry #admin-title {
+    min-height: 345px;
+    border: 0;
+    border-right: 1px solid var(--host-frame);
+    background-position: center, 38% center;
+    border-radius: 0;
+  }
+
+  .shell--host .entry .form { align-content: center; }
+  .shell--host .dashboard { gap: 16px; }
+  .shell--host .dashboard > .section-heading { min-height: 90px; padding: 16px 24px; }
+  .shell--host .dashboard-grid { grid-template-columns: clamp(260px, 26vw, 340px) minmax(0, 1fr); gap: 20px; }
+  .shell--host .sidebar { padding: 20px; }
+  .shell--host .sidebar .form { padding: 0; }
+  .shell--host .sidebar .event-list { max-height: 50vh; overflow-y: auto; scrollbar-color: #887591 #1d1b2c; }
+  .shell--host .game .field-stage { height: clamp(220px, 36vh, 355px); }
+  .shell--host .event-detail { padding: 20px 24px; }
+}

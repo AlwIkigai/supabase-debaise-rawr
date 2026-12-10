@@ -10,6 +10,7 @@ export interface EventRow {
   status: EventStatus
   participant_count: number
   created_at: string
+  scheduled_start_at?: string | null
 }
 
 type Database = {
@@ -50,8 +51,6 @@ const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string |
 export const supabase = url && publishableKey ? createClient<Database>(url, publishableKey) : null
 let participantClient: typeof supabase = null
 
-const eventFields = 'id,name,join_code,status,participant_count,created_at'
-
 export function getClient() {
   if (!supabase) throw new Error('Supabase is not configured.')
   return supabase
@@ -76,7 +75,7 @@ export function lobbyPath(code: string) {
 }
 
 export async function fetchEvents(joinCode?: string): Promise<EventRow[]> {
-  const query = getClient().from('events').select(eventFields)
+  const query = getClient().from('events').select('*')
 
   if (joinCode) {
     const { data, error } = await query.eq('join_code', joinCode).maybeSingle()

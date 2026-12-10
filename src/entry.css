@@ -28,6 +28,8 @@
   color: #eee5dd;
 }
 
+.quest-menu-options { display: contents; }
+
 .quest-menu .event-list { padding: 0; border: 0; }
 .quest-menu .event-list li + li { margin-top: 8px; }
 
@@ -143,9 +145,10 @@
 }
 
 .lobby-connection[data-live] { color: var(--green); }
+.quest-lobby .lobby-enlist { grid-area: enlist; min-width: 0; }
 .quest-lobby .lobby-play { grid-area: play; min-width: 0; }
-.quest-lobby .lobby-play > :first-child { margin-top: 0; }
-.quest-lobby .lobby-play > .feedback + button { margin-top: 8px; }
+.quest-lobby :is(.lobby-enlist, .lobby-play) > :first-child { margin-top: 0; }
+.quest-lobby .lobby-enlist > .feedback + button { margin-top: 8px; }
 .quest-lobby .back-link { grid-area: back; justify-self: start; margin: 0; }
 .shell--player .quest-lobby .lobby-qr { grid-area: qr; justify-self: center; width: 100%; margin: 0; }
 .shell--player .quest-lobby .lobby-qr img { width: 100%; max-width: 144px; }
@@ -157,10 +160,20 @@
   background: linear-gradient(115deg, #382c3e, #1c182c 65%);
 }
 
+@media (max-width: 959px) {
+  .shell--player .entry.quest-lobby[data-enlisting] {
+    grid-template-areas: 'heading qr' 'enlist enlist' 'play play' 'back back';
+  }
+}
+
 @media (max-width: 799px) {
   .shell--player .entry.quest-lobby[data-in-battle] {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'heading' 'play' 'qr' 'back';
+  }
+
+  .shell--player .entry.quest-lobby[data-in-battle][data-enlisting] {
+    grid-template-areas: 'heading' 'enlist' 'play' 'qr' 'back';
   }
 
   .quest-lobby[data-in-battle] .lobby-heading h1 { font-size: 1.4rem; }

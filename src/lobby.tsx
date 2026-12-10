@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { eventError, getParticipantClient, joinCodePattern, joinEvent, lobbyPath, normalizeCode, type EventStatus } from './event-api'
+import { eventError, getParticipantClient, joinCodePattern, joinEvent, lobbyPath, normalizeCode, type EventRow, type EventStatus } from './event-api'
 import { playGame, registerPlayer, toGameView } from './game-api'
 import { detectDeviceOS, DeviceConsent, GameView, type DeviceOS, type GameAction } from './game-view'
+import { IntroScroll, isNightly, RoundClock, RoundTime } from './daily-round'
 import { LobbyQr } from './lobby-qr'
 import { useEvents } from './use-events'
 import { useGame } from './use-game'
@@ -20,6 +21,15 @@ export function Feedback({ children }: { children: string }) {
 export function JoinForm() {
   const { events, loading, error: listError } = useEvents()
   const openEvents = events.filter((event) => event.status !== 'completed')
+  const scheduled = openEvents.filter((event): event is EventRow & { scheduled_start_at: string } =>
+    typeof event.scheduled_start_at === 'string' && Number.isFinite(Date.parse(event.scheduled_start_at)))
+    .sort((first, second) => Date.parse(first.scheduled_start_at) - Date.parse(second.scheduled_start_at))
+  const upcoming = scheduled.filter(event => event.status === 'lobby')
+  const nextNightly = upcoming.find(event => isNightly(event.scheduled_start_at))
+  const nextHourly = upcoming.find(event => !isNightly(event.scheduled_start_at))
+  const featured = scheduled.filter(event => event.status === 'active' || event === nextNightly || event === nextHourly)
+  const featuredIds = new Set(featured.map(event => event.id))
+  const otherEvents = openEvents.filter(event => !featuredIds.has(event.id))
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
 
@@ -39,24 +49,35 @@ export function JoinForm() {
         <h1 id="join-title">Join an event</h1>
         <p>Select your event or enter the code from your host.</p>
       </header>
-      {loading ? <p role="status">Loading events…</p> : listError ? <Feedback>{listError}</Feedback>
-        : openEvents.length ? <ul className="event-list" aria-label="Open events">
-          {openEvents.map((event) => <li key={event.id}>
-            <a className="event-option" href={lobbyPath(event.join_code)}>
-              <span className="quest-pennant" aria-hidden="true">✦</span>
-              <span className="quest-event-name">{event.name}<small>{event.participant_count.toLocaleString()} registered</small></span>
-              <Status status={event.status} />
-            </a>
-          </li>)}
-        </ul> : <p className="muted">No open events right now.</p>}
-      <form onSubmit={submit} className="form">
-        <label htmlFor="join-code">Join code</label>
-        <input id="join-code" className="code-input" placeholder="ABC123" autoCapitalize="characters"
-          autoComplete="off" spellCheck={false} maxLength={6} required aria-invalid={Boolean(error)} aria-describedby={error ? 'join-error' : undefined}
-          value={code} onChange={(event) => { setCode(event.target.value.toUpperCase()); setError('') }} />
-        {error && <p id="join-error" className="feedback" role="alert">{error}</p>}
-        <button className="primary" type="submit">Open lobby <span aria-hidden="true">↗</span></button>
-      </form>
+      <div className="quest-menu-options">
+        {loading ? <p role="status">Loading events…</p> : listError ? <Feedback>{listError}</Feedback>
+          : openEvents.length ? <>
+            {featured.map((event) => <a className="daily-feature" key={event.id} href={lobbyPath(event.join_code)}>
+              <small>{isNightly(event.scheduled_start_at)
+                ? event.status === 'active' ? 'Daily round in progress' : 'Next daily round'
+                : event.status === 'active' ? 'Hourly playtest in progress' : 'Next hourly playtest'}</small>
+              <strong>{event.name}</strong>
+              <div className="round-listing-time"><RoundTime value={event.scheduled_start_at} /><span>8 min</span></div>
+            </a>)}
+            {otherEvents.length > 0 && <ul className="event-list" aria-label="Open events">
+              {otherEvents.map((event) => <li key={event.id}>
+                <a className="event-option" href={lobbyPath(event.join_code)}>
+                  <span className="quest-pennant" aria-hidden="true">✦</span>
+                  <span className="quest-event-name">{event.name}<small>{event.participant_count.toLocaleString()} registered</small></span>
+                  <Status status={event.status} />
+                </a>
+              </li>)}
+            </ul>}
+          </> : <p className="muted">No open events right now.</p>}
+        <form onSubmit={submit} className="form">
+          <label htmlFor="join-code">Join code</label>
+          <input id="join-code" className="code-input" placeholder="ABC123" autoCapitalize="characters"
+            autoComplete="off" spellCheck={false} maxLength={6} required aria-invalid={Boolean(error)} aria-describedby={error ? 'join-error' : undefined}
+            value={code} onChange={(event) => { setCode(event.target.value.toUpperCase()); setError('') }} />
+          {error && <p id="join-error" className="feedback" role="alert">{error}</p>}
+          <button className="primary" type="submit">Open lobby <span aria-hidden="true">↗</span></button>
+        </form>
+      </div>
     </section>
   )
 }
@@ -160,25 +181,35 @@ export function Lobby({ code }: { code: string }) {
     completed: 'This event has ended.',
   }[event.status]
   const inBattle = Boolean(gameView?.player && gameView.act !== 'lobby')
+  const showIntro = Boolean(event.scheduled_start_at && gameSummary?.phase === 'lobby')
+  const consent = gameView && gameSummary && game.snapshot && !game.snapshot.me && gameSummary.phase !== 'finished'
+    ? <DeviceConsent dailyAct={event.scheduled_start_at ? gameView.act : undefined} busy={joining} onJoin={(device, consented) => void joinWar(device, consented)} />
+    : null
+  const feedback = joinError || error || game.error
+  const showEnlist = Boolean(showIntro || consent || feedback)
 
   return (
-    <section className="card entry lobby quest-lobby" data-in-battle={inBattle || undefined} aria-labelledby="lobby-title">
+    <section className="card entry lobby quest-lobby" data-in-battle={inBattle || undefined} data-enlisting={showEnlist || undefined} aria-labelledby="lobby-title">
       <header className="lobby-heading">
         <div className="lobby-labels"><Status status={event.status} /><span className="join-tag"><small>Code</small> {event.join_code}</span></div>
         <h1 id="lobby-title">{event.name}</h1>
-        {!inBattle && <p className="muted">{statusMessage}</p>}
+        {event.scheduled_start_at && <RoundClock startAt={event.scheduled_start_at} status={event.status} phase={gameSummary?.phase} />}
+        {!event.scheduled_start_at && !inBattle && <p className="muted">{statusMessage}</p>}
         <div className="lobby-roll" role="status">
           <span>{event.participant_count.toLocaleString()} registered</span>
           <span className="lobby-connection" data-live={live || undefined}>{live ? 'Live' : 'Connecting to live updates…'}</span>
         </div>
       </header>
-      <div className="lobby-play">
-        <Feedback>{joinError || error || game.error}</Feedback>
+      {showEnlist && <div className="lobby-enlist">
+        {showIntro && <IntroScroll />}
+        <Feedback>{feedback}</Feedback>
         {game.error && <button className="secondary" onClick={() => void game.refresh()}>Retry game connection</button>}
-        {gameView && gameSummary && game.snapshot ? <>
-          {!game.snapshot.me && gameSummary.phase !== 'finished' && <DeviceConsent busy={joining} onJoin={(device, consented) => void joinWar(device, consented)} />}
-          <GameView game={gameView} pending={acting} onAction={(action) => void play(action)} />
-        </> : game.snapshot && (joined ? <p className="joined" role="status">✓ You’re registered</p> : event.status !== 'completed' && (
+        {consent}
+      </div>}
+      <div className="lobby-play">
+        {gameView && gameSummary && game.snapshot ? (
+          <GameView scheduled={Boolean(event.scheduled_start_at)} game={gameView} pending={acting} actionError={joinError} onAction={(action) => void play(action)} />
+        ) : event.scheduled_start_at ? (!game.error && <p className="muted" role="status">Loading the battlefield…</p>) : game.snapshot && (joined ? <p className="joined" role="status">✓ You’re registered</p> : event.status !== 'completed' && (
           <button className="primary full-width" type="button" disabled={joining} onClick={() => void join()}>
             {joining ? 'Joining…' : 'Join event'} <span aria-hidden="true">↗</span>
           </button>
@@ -186,7 +217,7 @@ export function Lobby({ code }: { code: string }) {
       </div>
       <figure className="lobby-qr">
         <LobbyQr event={event} size={384} />
-        <figcaption>Scan to open this lobby</figcaption>
+        <figcaption>Scan with your phone camera to join this lobby.</figcaption>
       </figure>
       <a className="back-link" href="/?join">← Choose another event</a>
     </section>

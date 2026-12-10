@@ -16,6 +16,15 @@ export interface BattlefieldState {
 }
 
 // Both keeps, the boss and the underside of the floating island fit this projection.
+const views = {
+  overview: { x: 0, y: .5, z: 0, zoom: 1 },
+  sun: { x: -3.68, y: 1.25, z: -.65, zoom: 2.25 },
+  moon: { x: 3.68, y: 1.35, z: -.65, zoom: 2.25 },
+  bridge: { x: 0, y: .25, z: .12, zoom: 2.6 },
+  boss: { x: 0, y: 1.6, z: -1.47, zoom: 1.95 },
+}
+export type Landmark = keyof typeof views
+const travelMs = 420
 const viewWidth = 13.65
 const viewHeight = 8.1
 const maxPixels = 650_000
@@ -24,7 +33,7 @@ export function mountBattlefield(
   canvas: HTMLCanvasElement,
   initial: BattlefieldState,
   onUnavailable: () => void,
-): { update(state: BattlefieldState): void; dispose(): void } {
+): { update(state: BattlefieldState): void; focus(landmark: Landmark, snap?: boolean): void; dispose(): void } {
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 60)
   camera.position.set(6.2, 8.5, 13)
   camera.lookAt(0, 0.5, 0)
@@ -37,6 +46,10 @@ export function mountBattlefield(
   let visibility: IntersectionObserver | undefined
   let visible = !('IntersectionObserver' in window)
   let lastAspect = 0
+  let lastZoom = 0
+  let destination: Landmark = 'overview'
+  let origin = views.overview
+  let travelStart: number | null = null
   let frame: number | undefined
   let disposed = false
 
@@ -52,6 +65,31 @@ export function mountBattlefield(
     }
   }
 
+  function cameraAt(now: number) {
+    const target = views[destination]
+    if (travelStart === null || motion.matches || now >= travelStart + travelMs) {
+      travelStart = null
+      return target
+    }
+    const t = Math.max(0, (now - travelStart) / travelMs)
+    const amount = t * t * (3 - 2 * t)
+    return {
+      x: origin.x + (target.x - origin.x) * amount,
+      y: origin.y + (target.y - origin.y) * amount,
+      z: origin.z + (target.z - origin.z) * amount,
+      zoom: origin.zoom + (target.zoom - origin.zoom) * amount,
+    }
+  }
+
+  function focus(landmark: Landmark, snap = false) {
+    if (disposed || (landmark === destination && !snap)) return
+    const now = performance.now()
+    origin = cameraAt(now)
+    destination = landmark
+    travelStart = motion.matches || snap ? null : now
+    requestFrame()
+  }
+
   function draw() {
     frame = undefined
     const width = canvas.clientWidth
@@ -65,10 +103,14 @@ export function mountBattlefield(
       if (canvas.width !== bufferWidth || canvas.height !== bufferHeight) {
         renderer.setSize(bufferWidth, bufferHeight, false)
       }
+      const now = performance.now()
+      const view = cameraAt(now)
+      camera.position.set(view.x + 6.2, view.y + 8, view.z + 13)
       const aspect = width / height
-      if (aspect !== lastAspect) {
+      if (aspect !== lastAspect || view.zoom !== lastZoom) {
         lastAspect = aspect
-        const halfHeight = Math.max(viewHeight, viewWidth / aspect) / 2
+        lastZoom = view.zoom
+        const halfHeight = Math.max(viewHeight, viewWidth / aspect) / (2 * view.zoom)
         camera.top = halfHeight
         camera.bottom = -halfHeight
         camera.right = halfHeight * aspect
@@ -76,9 +118,9 @@ export function mountBattlefield(
         camera.updateProjectionMatrix()
       }
 
-      const animating = avatars.animate(performance.now() / 1000, motion.matches, height / (camera.top - camera.bottom))
+      const animating = avatars.animate(now / 1000, motion.matches, height / (camera.top - camera.bottom))
       renderer.render(field.scene, camera)
-      if (animating && !motion.matches) requestFrame()
+      if (travelStart !== null || (animating && !motion.matches)) requestFrame()
     } catch {
       unavailable()
     }
@@ -154,6 +196,7 @@ export function mountBattlefield(
         unavailable()
       }
     },
+    focus,
     dispose,
   }
 }

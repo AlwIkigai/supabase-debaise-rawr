@@ -1,4 +1,4 @@
-# Device War Event Server contract
+# Debaise Rawr Event Server contract
 
 The application is a static Vite SPA. The public landing page at `/` links to `/?join`, which lists open events and accepts a join code. `/?join=ABC123` opens a public lobby, and `/admin` opens the admin interface. Both the public lobby and the admin event view display a QR encoding the absolute public lobby URL. Viewing the QR requires no registration. The frontend reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` at build time. These are the only Supabase values the browser needs.
 
@@ -16,6 +16,7 @@ The application is a static Vite SPA. The public landing page at `/` links to `/
 | `name` | `text` | Trimmed, 1–80 characters |
 | `join_code` | `text` | Unique, immutable, six uppercase ASCII letters or digits (`^[A-Z0-9]{6}$`) |
 | `status` | `text` | `lobby`, `active`, or `completed` |
+| `scheduled_start_at` | `timestamptz` | Unique kickoff instant for automatic rounds. NULL for host-run events. |
 | `participant_count` | `integer` | Nonnegative count of distinct registered participants |
 | `created_at` | `timestamptz` | Server-assigned creation timestamp |
 
@@ -55,7 +56,7 @@ All functions are in the `public` schema. Mutation RPCs return `SETOF public.eve
 
 ## Migration ownership and verification
 
-- `supabase/migrations/20261210114820_device_war_event_server.sql` matches the Device War migration recorded in the hosted project. Use the hosted migration ledger to determine what is pending.
+- `supabase/migrations/20261210114820_device_war_event_server.sql` matches the event server migration recorded in the hosted project. Use the hosted migration ledger to determine what is pending.
 - `supabase/tests/device_war_event_server.sql` runs as `postgres` and rolls back its fixtures. It covers authorization, public reads, join retries, team counts, lifecycle transitions, and publication membership.
 
 ## Prong 2 gameplay interface
@@ -90,7 +91,7 @@ Functions live in `public`. A mutation returning `SETOF` returns exactly one row
 | `game_sacrifice(p_event_id uuid, p_recipient_player_id uuid, p_confirmed boolean)` | `SETOF game_players` | Active player in Sacrifice. Show a confirmation before sending `true`. The returned row is the donor, now a ghost. Retry against the same recipient safely. |
 | `game_cast_finale(p_event_id uuid)` | `SETOF game_state` | One of the two champions in Eclipse. Each champion contributes once. Calls may be retried. |
 
-### Game rules and client behavior
+### Host-run game rules and client behavior
 
 - Device detection is browser-provided and best effort. After consent, classify iPhones as `apple` and Android phone browsers as `android`. Laptops, tablets, other unrecognized browsers and players who decline enter as spectators. Returning faction members on unsupported devices see the spectator view. Retain the separate anonymous participant session across refreshes.
 - Lobby seats are assigned in registration order within each faction and promoted automatically as demand or capacity changes. Each faction stays within the configured capacity, and active rosters differ by at most one. Nobody switches factions. Rosters freeze when Rivalry starts. New arrivals can watch from the waitlist or as spectators.
@@ -100,6 +101,14 @@ Functions live in `public`. A mutation returning `SETOF` returns exactly one row
 - Sacrifice transfers all current power to an active player of the opposite faction and appends one Hall of Legends row. Ghosts may watch. A faction's last active player cannot sacrifice. The game moves to Eclipse automatically when exactly one active player per faction remains. Read the two champion IDs from `game_state`.
 - In Eclipse both champions contribute with `game_cast_finale`. The first hit removes its share of the boss health based on the two champions' accumulated power. The second hit defeats the boss and sets the phase to `finished`.
 - Existing error codes apply: `42501` permission, `P0002` missing resource, `22023` invalid input, `23514` wrong phase or state conflict.
+
+### Automatic rounds
+
+Supabase Cron opens **Daily Debaise Rawr** at 20:00 Asia/Singapore. **Global Debaise Rawr Playtest** rounds also open on the hour from 2026-12-10 15:00 UTC through the last start at 2026-12-12 07:00 UTC. An overlapping daily and hourly slot shares one event, code and roster. Current or upcoming slots appear in the public event picker.
+
+The database uses the scheduled start to advance Rivalry at kickoff, Cooperation at +3 minutes, Sacrifice at +5, Eclipse at +7 and completion at +8. The worker catches up after delays. Action RPCs also check the deadline. Clients display the deadline and follow the authoritative phase from Realtime.
+
+A consenting phone can take a free faction seat before kickoff or during any active act, including a solo round. The cooperation vote needs acceptance from every faction present and at least 80% of active players. At the finale the most powerful active player in each faction becomes champion, with XP and join order breaking ties. A lone champion can cast the finishing blow. The round ends on time even when the boss survives. The host can monitor scheduled events.
 
 ### Realtime and access
 

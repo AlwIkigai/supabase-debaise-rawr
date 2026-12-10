@@ -19,17 +19,6 @@
   border-color: #b297762d;
 }
 
-.shell--player .brand-mark {
-  flex-basis: 36px;
-  border: 1px solid #f4c07577;
-  border-radius: 3px;
-  color: var(--orange);
-  background: linear-gradient(135deg, #403022, #181220);
-  box-shadow: inset 0 0 0 2px #141018;
-  font-family: var(--display);
-  letter-spacing: 0;
-}
-
 .shell--player .brand strong { font-family: var(--display); }
 .shell--player .site-header nav a { display: flex; align-items: center; min-height: 44px; }
 .shell--player :focus-visible { outline-color: #ffd78e; }
@@ -79,7 +68,7 @@
 }
 .war-hero-content { display: grid; justify-items: center; gap: clamp(7px, 1.45svh, 14px); text-align: center; }
 .shell--landing .war-hero h1 {
-  font-size: clamp(2.9rem, 11.8vw, 9.25rem);
+  font-size: clamp(2.1rem, 10.6vw, 8.8rem);
   font-weight: 700;
   line-height: .92;
   letter-spacing: -.055em;
@@ -250,4 +239,16 @@
 .shell--player .entry:not(.quest-menu, .quest-lobby), .shell--host .entry:not([aria-labelledby]) {
   color: #fff2e0;
   background: linear-gradient(100deg, #151629fa 20%, #151629cc), url('./assets/jrpg-home.webp') center 38% / cover;
+}
+
+.shell .game .battle-map[data-renderer='ready'] .field-stage {
+  background:
+    linear-gradient(180deg, #261e3b30, #20233e65 65%, #191d33a8),
+    url('./assets/battlefield-valley.webp') center 48% / cover;
+}
+
+.shell .game[data-act='cooperation'] .battle-map[data-renderer='ready'] .field-stage {
+  background-image:
+    linear-gradient(165deg, #3c132f70, #241c397d 65%, #11192a9c),
+    url('./assets/battlefield-valley.webp');
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { checkAdmin, createEvent, eventError, getClient, lobbyPath, transitionEvent, type EventRow } from './event-api'
 import { advanceGame, configureGame, toGameView } from './game-api'
+import { isNightly, RoundClock } from './daily-round'
 import { GameHost } from './game-host'
 import { GameView, type Act } from './game-view'
 import { Feedback, Status } from './lobby'
@@ -122,7 +123,7 @@ function Dashboard({ onSignOut, signOutError }: { onSignOut: () => void; signOut
   }
 
   async function advance() {
-    if (!selected || selected.status === 'completed' || saving) return
+    if (!selected || selected.scheduled_start_at || selected.status === 'completed' || saving) return
     if (selected.status === 'active' && !confirmFinish) { setConfirmFinish(true); return }
 
     setSaving(true)
@@ -160,8 +161,9 @@ function Dashboard({ onSignOut, signOutError }: { onSignOut: () => void; signOut
       <div className="dashboard-grid">
         <aside className="card sidebar">
           <form className="form create-form" onSubmit={create}>
+            <p className="muted">Scheduled rounds open automatically. Create a separate event to run it yourself.</p>
             <label htmlFor="event-name">Event name</label>
-            <input id="event-name" placeholder="Friday Device War" required maxLength={80} value={name}
+            <input id="event-name" placeholder="Friday at the Sun Keep" required maxLength={80} value={name}
               onChange={(event) => setName(event.target.value)} />
             <button className="primary" type="submit" disabled={saving}>Create event <span aria-hidden="true">+</span></button>
           </form>
@@ -183,7 +185,11 @@ function Dashboard({ onSignOut, signOutError }: { onSignOut: () => void; signOut
               <div><span>Join code</span><strong className="mono">{selected.join_code}</strong></div>
               <div role="status"><span>Participants{live ? ' · Live' : ''}</span><strong>{selected.participant_count.toLocaleString()}</strong></div>
             </div>
-            {game.snapshot && !summary && selected.status !== 'completed' && (
+            {selected.scheduled_start_at && <>
+              <RoundClock startAt={selected.scheduled_start_at} status={selected.status} phase={summary?.phase} />
+              <p className="muted">{isNightly(selected.scheduled_start_at) ? 'Daily at 20:00 Singapore.' : 'Hourly global playtest.'} Players can enlist before the bell or join during the eight-minute round. Each act advances automatically.</p>
+            </>}
+            {!selected.scheduled_start_at && game.snapshot && !summary && selected.status !== 'completed' && (
               <div className="event-actions">
                 {confirmFinish && <p>Complete this event? New participants will no longer be able to join.</p>}
                 <button className="primary" disabled={saving} onClick={() => void advance()}>
@@ -193,17 +199,17 @@ function Dashboard({ onSignOut, signOutError }: { onSignOut: () => void; signOut
               </div>
             )}
             {game.error && <><Feedback>{game.error}</Feedback><button className="secondary" onClick={() => void game.refresh()}>Retry game connection</button></>}
-            {!summary && game.snapshot?.available && selected.status === 'lobby' && <div className="game-admin">
-              <button className="primary" disabled={saving} onClick={() => void manageGame(() => configureGame(selected.id, 8))}>Enable Device War</button>
+            {!selected.scheduled_start_at && !summary && game.snapshot?.available && selected.status === 'lobby' && <div className="game-admin">
+              <button className="primary" disabled={saving} onClick={() => void manageGame(() => configureGame(selected.id, 8))}>Enable gameplay</button>
               <p className="muted">Enables faction assignment, matchmaking, and all three acts for this lobby.</p>
             </div>}
             {summary && game.snapshot && <>
-              <GameHost key={`${selected.id}:${summary.team_capacity}`} act={summary.phase === 'finished' ? 'eclipse' : summary.phase}
+              {!selected.scheduled_start_at && <GameHost key={`${selected.id}:${summary.team_capacity}`} act={summary.phase === 'finished' ? 'eclipse' : summary.phase}
                 capacity={summary.team_capacity} waiting={summary.sun_waiting + summary.moon_waiting} busy={saving} advanceTo={nextAct}
                 onConfigure={(capacity) => void manageGame(() => configureGame(selected.id, capacity))}
-                onAdvance={() => { if (nextAct) void manageGame(() => advanceGame(selected.id, summary.phase, nextAct)) }} />
-              {summary.phase === 'lobby' && !nextAct && <p className="muted">Act I opens when both factions have an active player.</p>}
-              <GameView game={toGameView(game.snapshot, summary)} pending onAction={() => undefined} />
+                onAdvance={() => { if (nextAct) void manageGame(() => advanceGame(selected.id, summary.phase, nextAct)) }} />}
+              {!selected.scheduled_start_at && summary.phase === 'lobby' && !nextAct && <p className="muted">Act I opens when both factions have an active player.</p>}
+              <GameView scheduled={Boolean(selected.scheduled_start_at)} game={toGameView(game.snapshot, summary)} pending onAction={() => undefined} />
             </>}
             <ShareLobby key={selected.id} event={selected} />
           </article>
