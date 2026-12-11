@@ -39,4 +39,4 @@ Open `/` to enter a join code and `/admin` to sign in as an authorized event adm
 
 Contributions are welcome! Browse the [issues](https://github.com/AlwIkigai/supabase-debaise-rawr/issues) and read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR. Use your own development Supabase instance rather than the live game database. For vulnerabilities, see [SECURITY.md](SECURITY.md).
 
-Project code is released under the [MIT License](LICENSE). Third-party materials retain their respective licenses.
+Original project source code and documentation are released under the [MIT License](LICENSE). The artwork in `src/assets/` is excluded from this grant while its provenance is being documented; see the [asset licensing inventory](src/assets/README.md). Third-party dependencies retain their respective licenses. The lockfile includes MIT, Apache-2.0, ISC, MPL-2.0, BSD-3-Clause and 0BSD packages; preserve applicable upstream license and notice obligations when distributing builds.
