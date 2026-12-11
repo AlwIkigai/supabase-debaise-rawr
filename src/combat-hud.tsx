@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { activeCast, commandLock, manaAt, skills, type CombatCommand, type CombatSkill, type CombatState } from './combat'
 import type { GameState, Player } from './game-view'
 import './skill-art.css'
@@ -47,15 +47,95 @@ function useCombatClock(combat: CombatState) {
   return now
 }
 
+// Minimal browser speech recognition shape; not all browsers expose this API.
+interface ChantRecognition {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  maxAlternatives: number
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+  onerror: ((event: { error: string }) => void) | null
+  onend: (() => void) | null
+  start(): void
+  abort(): void
+}
+const recognitionConstructor = () => {
+  const browser = window as Window & {
+    SpeechRecognition?: new () => ChantRecognition
+    webkitSpeechRecognition?: new () => ChantRecognition
+  }
+  return browser.SpeechRecognition ?? browser.webkitSpeechRecognition
+}
+
 function CastChant({ skill, deadline, now, pending, onRelease }: {
   skill: CombatSkill; deadline: number; now: number; pending: boolean; onRelease: (chant: string) => void
 }) {
   const [chant, setChant] = useState('')
   const inputId = useId()
+  const [listening, setListening] = useState(false)
+  const [voiceMessage, setVoiceMessage] = useState('')
+  const recognition = useRef<ChantRecognition | null>(null)
+  const Recognition = recognitionConstructor()
+  function stopListening() {
+    const session = recognition.current
+    recognition.current = null
+    if (session) {
+      session.onresult = null
+      session.onerror = null
+      session.onend = null
+      session.abort()
+    }
+    setListening(false)
+  }
+  useEffect(() => () => {
+    const session = recognition.current
+    recognition.current = null
+    if (session) {
+      session.onresult = null
+      session.onerror = null
+      session.onend = null
+      session.abort()
+    }
+  }, [])
+  function speakChant() {
+    if (listening) { stopListening(); setVoiceMessage('Listening stopped. You can still type.'); return }
+    if (!Recognition || pending) return
+    try {
+      const session = new Recognition()
+      recognition.current = session
+      session.lang = 'en-SG'
+      session.continuous = false
+      session.interimResults = false
+      session.maxAlternatives = 1
+      session.onresult = event => {
+        if (recognition.current !== session) return
+        const heard = event.results[0]?.[0]?.transcript ?? ''
+        const normalized = heard.toLowerCase().replace(/[.,!?;:]/g, '').trim().replace(/\s+/g, ' ')
+        setChant(normalized.slice(0, 80))
+        setVoiceMessage('Chant heard. Check the words, then release when ready.')
+      }
+      session.onerror = () => {
+        if (recognition.current !== session) return
+        setVoiceMessage('Voice unavailable or not recognized. Retry or type the chant.')
+        setListening(false)
+      }
+      session.onend = () => {
+        if (recognition.current !== session) return
+        recognition.current = null
+        setListening(false)
+      }
+      setListening(true)
+      setVoiceMessage('Listening… speak the displayed chant.')
+      session.start()
+    } catch {
+      stopListening()
+      setVoiceMessage('Could not start microphone. Please type or try again.')
+    }
+  }
   const art = skills[skill]
   const remaining = Math.max(0, deadline - now)
   const matches = chant.trim().toLowerCase() === art.chant
-  const ready = remaining === 0 && matches && !pending
+  const ready = remaining === 0 && matches && !pending && !listening
   function release(event: FormEvent) {
     event.preventDefault()
     if (ready) onRelease(chant.trim())
@@ -73,6 +153,9 @@ function CastChant({ skill, deadline, now, pending, onRelease }: {
         maxLength={80} value={chant} onChange={event => setChant(event.target.value)} disabled={pending} />
       <button className="cast-release" type="submit" disabled={!ready}>{pending ? 'Releasing…' : 'Release'}</button>
     </div>
+    {Recognition && <button className="secondary" type="button" aria-pressed={listening} disabled={pending} onClick={speakChant}>{listening ? 'Stop listening' : '🎙 Speak chant'}</button>}
+    <p className="muted" role="status">{voiceMessage || (Recognition ? 'Optional microphone: your browser may send audio to its speech service. Or type the chant.' : 'Voice recognition is unavailable in this browser. Type the chant instead.')}</p>
+    {chant && !matches && <p className="muted">Chant does not match yet. Check the displayed words.</p>}
   </form>
 }
 
@@ -86,7 +169,8 @@ export function CombatDeck({ game, player, onTechnique, pending, reward, actionE
   const mana = Math.floor(manaAt(state, now))
   const cast = activeCast(game, now)
   const recovering = now < state.readyAt && !cast
-  const status = pending ? 'Sending command…' : recovering ? 'Recovering · ' + seconds(state.readyAt - now) + 's' : 'Ready'
+  const blocked = game.finished ? 'Round complete' : game.act === 'rivalry' && game.factions.some(f => f.health <= 0) ? 'Rivalry ended · wait for Act II' : game.act === 'cooperation' && game.voting.passed ? 'Alliance prevailed · wait for next act' : null
+  const status = pending ? 'Sending command…' : blocked ?? (recovering ? 'Recovering · ' + seconds(state.readyAt - now) + 's' : 'Ready')
   const disabled = pending || recovering
   const factionSize = Math.max(1, game.factions.find(faction => faction.faction === player.faction)?.players ?? 1)
   const id = useId()
@@ -118,7 +202,7 @@ export function CombatDeck({ game, player, onTechnique, pending, reward, actionE
               <span className="skill-art" data-skill={skill} aria-hidden="true" />
               <span className="combat-art-copy"><strong>{art.label}</strong>
                 <span className="combat-art-metrics" id={id + skill + '-power'}>{power} · {cost}</span>
-                <small id={id + skill}>{!disabled && reason ? reason : art.cast ? art.cast + 's cast' : art.recovery + 's recovery'}</small>
+                <small id={id + skill}>{reason ? reason : art.cast ? art.cast + 's cast' : art.recovery + 's recovery'}</small>
               </span>
               <kbd aria-hidden="true">{index + 1}</kbd>
             </button>
@@ -133,7 +217,7 @@ export function CombatDeck({ game, player, onTechnique, pending, reward, actionE
             return <button type="button" key={command} data-key={arrow} aria-keyshortcuts={arrow}
               aria-label={direction} aria-describedby={id + command} disabled={disabled || Boolean(reason)} onClick={() => issueCommand(command)}>
               <strong>{back ? '← ' : ''}{direction}{back ? '' : ' →'}</strong>
-              <small id={id + command}>{!disabled && reason ? reason : laneNames[state.lane + (back ? -1 : 1)]}</small>
+              <small id={id + command}>{reason ? reason : laneNames[state.lane + (back ? -1 : 1)]}</small>
             </button>
           })}
         </div>
