@@ -105,6 +105,36 @@ export function GameView({ game, pending, scheduled = false, actionError, onActi
   const [confirmingId, setConfirmingId] = useState('')
   const { act, player, players, factions, voting, boss, champions, ready, legends, finished } = game
   const canPlay = player?.status === 'active'
+  const playerStatus = finished ? 'Round complete' : !player ? 'Not joined · viewing only'
+    : player.status === 'waitlisted' ? 'Joined · waiting for a faction seat'
+    : player.status === 'spectator' ? 'Joined · spectating'
+    : player.status === 'ghost' ? 'Ghost · spectating'
+    : act === 'lobby' ? 'Joined · waiting for battle'
+    : 'Joined · in game'
+  const [voiceEnabled, setVoiceEnabled] = useState(false)
+  const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
+  const announcement = finished ? 'Round complete' : act === 'lobby' ? playerStatus
+    : chapterLabels[act] + '. ' + sceneTitles[act] + '. ' + playerStatus
+  const lastAnnouncement = useRef(announcement)
+  function announce(message: string) {
+    if (!canSpeak) return
+    const line = new SpeechSynthesisUtterance(message)
+    line.lang = 'en-SG'
+    window.speechSynthesis.speak(line)
+  }
+  useEffect(() => {
+    if (lastAnnouncement.current === announcement) return
+    lastAnnouncement.current = announcement
+    if (voiceEnabled && canSpeak) {
+      window.speechSynthesis.cancel()
+      const line = new SpeechSynthesisUtterance(announcement)
+      line.lang = 'en-SG'
+      window.speechSynthesis.speak(line)
+    }
+  }, [announcement, voiceEnabled, canSpeak])
+  useEffect(() => () => {
+    if (canSpeak) window.speechSynthesis.cancel()
+  }, [canSpeak])
   const targets = players.filter((other) => other.status === 'active' && other.faction && other.faction !== player?.faction)
   const selectedTarget = targets.find((target) => target.id === targetId)
   const factionRemaining = players.filter((other) => other.status === 'active' && other.faction === player?.faction).length
@@ -141,6 +171,12 @@ export function GameView({ game, pending, scheduled = false, actionError, onActi
         <span key={act} className="battle-illustration" aria-hidden="true" />
         {act !== 'lobby' && <p className="game-act" role="status"><span key={act}>{chapterLabels[act]}</span></p>}
         <h2 id="game-title">{finished && act === 'eclipse' ? endingTitle : sceneTitles[act]}</h2>
+        <p className="joined" role="status" aria-atomic="true"><strong>{playerStatus}</strong>{player?.faction ? ' · ' + factionNames[player.faction] : ''}</p>
+        {canSpeak && <button type="button" className="secondary" aria-pressed={voiceEnabled} onClick={() => {
+          if (voiceEnabled) window.speechSynthesis.cancel()
+          else announce(announcement)
+          setVoiceEnabled(!voiceEnabled)
+        }}>{voiceEnabled ? 'Voice alerts: on' : 'Enable voice alerts'}</button>}
         <BattlefieldMap game={game} onTechnique={combatOpen ? issueTechnique : undefined} pending={pending} reward={reward} actionError={actionError}
           onBattleCommands={hasBattleCommand ? focusBattleCommand : undefined} />
       </header>
@@ -152,6 +188,7 @@ export function GameView({ game, pending, scheduled = false, actionError, onActi
       </>}
 
       {act === 'cooperation' && <>
+        {voting.passed && <p className="joined" role="status">Alliance succeeded. Combat has ended for this act. Wait for the next act.</p>}
         <p className="muted">Both orders can weaken the common enemy. An alliance delivers the final blow. {scheduled ? 'At least 80% of active players must accept, with a vote from each faction in play. A lone player can accept.' : 'At least 80% of active players must accept, with both factions represented.'}</p>
         {canPlay && !voting.passed && <div className="game-buttons">
           <button className="primary" data-battle-command disabled={pending || voting.vote === true} onClick={() => onAction({ type: 'vote', accept: true })}>{voting.vote === true ? 'Accepted' : 'Accept'}</button>
