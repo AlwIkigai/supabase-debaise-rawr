@@ -23,3 +23,6 @@ supabase/.branches/
 node_modules/
 dist/
 *.tsbuildinfo
+
+# A placeholder-only example is safe to track.
+!.env.example
